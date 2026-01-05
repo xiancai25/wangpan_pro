@@ -1,0 +1,11 @@
+{
+  "folders": [
+	{
+		"path": "../../../.."
+	}
+],
+  "settings": {
+    "liveServer.settings.multiRootWorkspaceName": "代码",
+    "git.ignoreLimitWarning": true
+  }
+}
