@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>File Upload Test</title>
+</head>
+<body>
+    <h1>File Upload Test</h1>
+    <form action="http://localhost:3000/file/uploadFile" method="post" enctype="multipart/form-data">
+        <input type="file" name="file"><br><br>
+        <input type="text" name="fileMd5" placeholder="fileMd5"><br><br>
+        <input type="text" name="filename" placeholder="filename"><br><br>
+        <input type="text" name="filePid" placeholder="filePid"><br><br>
+        <input type="text" name="chunkIndex" placeholder="chunkIndex"><br><br>
+        <input type="text" name="chunks" placeholder="chunks"><br><br>
+        <button type="submit">Upload</button>
+    </form>
+</body>
+</html>

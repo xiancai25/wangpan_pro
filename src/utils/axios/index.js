@@ -337,15 +337,11 @@ const transform = {
         return
       }
       if (err && err.includes('Network Error')) {
-        $dialog.info({
-          title: '网络异常',
-          message: '请检查您的网络连接是否正常',
-          positiveText: '确定',
-          //negativeText: '取消',
-          closable: false,
-          maskClosable: false,
-          onPositiveClick: () => {},
-          onNegativeClick: () => {}
+        $dialog.alert('请检查您的网络连接是否正常', '网络异常', {
+          confirmButtonText: '确定',
+          closeOnClickModal: false,
+          closeOnPressEscape: false,
+          showClose: false
         })
         return Promise.reject(error)
       }
@@ -390,7 +386,7 @@ function createAxios(opt) {
           // 消息提示类型
           errorMessageMode: 'none',
           // 接口地址
-          apiUrl: '',
+          apiUrl: globSetting.apiUrl,
           // 接口拼接地址
           urlPrefix: urlPrefix,
           //  是否加入时间戳

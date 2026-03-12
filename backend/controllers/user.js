@@ -1,0 +1,289 @@
+const jwt = require('jsonwebtoken');
+const { v4: uuidv4 } = require('uuid');
+
+// 模拟用户数据库
+const users = new Map();
+const refreshTokens = new Map();
+
+// JWT配置
+const JWT_SECRET = 'your_secret_key_here';
+const JWT_EXPIRES_IN = '1h';
+const REFRESH_TOKEN_EXPIRES_IN = '7d';
+
+// 模拟用户数据
+const mockUser = {
+  id: 'user_1',
+  username: 'test@example.com',
+  password: '123456',
+  nickname: '测试用户',
+  avatar: '',
+  email: 'test@example.com',
+  spaceTotal: 5368709120, // 5GB
+  spaceUsed: 1073741824  // 1GB
+};
+users.set(mockUser.username, mockUser);
+
+// 生成JWT
+const generateToken = (user) => {
+  return jwt.sign({ userId: user.id, username: user.username }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+};
+
+// 生成Refresh Token
+const generateRefreshToken = (user) => {
+  const refreshToken = uuidv4();
+  refreshTokens.set(refreshToken, {
+    userId: user.id,
+    username: user.username,
+    expiresAt: Date.now() + REFRESH_TOKEN_EXPIRES_IN * 24 * 60 * 60 * 1000
+  });
+  return refreshToken;
+};
+
+// 发送邮箱验证码
+exports.sendEmailCode = (req, res) => {
+  const { email } = req.body;
+  // 模拟发送验证码
+  res.json({
+    code: 2000,
+    data: {
+      email,
+      code: '123456' // 模拟验证码
+    },
+    msg: '验证码发送成功'
+  });
+};
+
+// 注册
+exports.register = (req, res) => {
+  const { username, password, email, code } = req.body;
+  
+  if (users.has(username)) {
+    return res.json({
+      code: 5000,
+      msg: '用户已存在'
+    });
+  }
+  
+  const newUser = {
+    id: `user_${Date.now()}`,
+    username,
+    password,
+    nickname: username.split('@')[0],
+    avatar: '',
+    email,
+    spaceTotal: 5368709120, // 5GB
+    spaceUsed: 0
+  };
+  
+  users.set(username, newUser);
+  
+  res.json({
+    code: 2000,
+    data: {
+      userId: newUser.id,
+      username: newUser.username,
+      nickname: newUser.nickname,
+      avatar: newUser.avatar
+    },
+    msg: '注册成功'
+  });
+};
+
+// 登录
+exports.login = (req, res) => {
+  const { username, password } = req.body;
+  const user = users.get(username);
+  
+  if (!user || user.password !== password) {
+    return res.json({
+      code: 5000,
+      msg: '用户名或密码错误'
+    });
+  }
+  
+  const token = generateToken(user);
+  const refreshToken = generateRefreshToken(user);
+  
+  res.json({
+    code: 2000,
+    data: {
+      userId: user.id,
+      username: user.username,
+      nickname: user.nickname,
+      avatar: user.avatar,
+      token,
+      refreshToken
+    },
+    msg: '登录成功'
+  });
+};
+
+// 获取用户网盘空间
+exports.getUseSpace = (req, res) => {
+  // 这里应该从请求头获取token并验证，然后获取对应的用户信息
+  // 为了简化，我们直接返回模拟用户的空间信息
+  res.json({
+    code: 2000,
+    data: {
+      spaceTotal: mockUser.spaceTotal,
+      spaceUsed: mockUser.spaceUsed
+    },
+    msg: '获取成功'
+  });
+};
+
+// 找回密码
+exports.resetPwd = (req, res) => {
+  const { email, code, newPassword } = req.body;
+  
+  // 查找用户
+  let user = null;
+  for (let [key, value] of users.entries()) {
+    if (value.email === email) {
+      user = value;
+      break;
+    }
+  }
+  
+  if (!user) {
+    return res.json({
+      code: 5000,
+      msg: '用户不存在'
+    });
+  }
+  
+  // 更新密码
+  user.password = newPassword;
+  users.set(user.username, user);
+  
+  res.json({
+    code: 2000,
+    msg: '密码重置成功'
+  });
+};
+
+// 修改头像
+exports.updateUserAvatar = (req, res) => {
+  const { userId, avatar } = req.body;
+  
+  // 查找用户
+  let user = null;
+  for (let [key, value] of users.entries()) {
+    if (value.id === userId) {
+      user = value;
+      break;
+    }
+  }
+  
+  if (!user) {
+    return res.json({
+      code: 5000,
+      msg: '用户不存在'
+    });
+  }
+  
+  // 更新头像
+  user.avatar = avatar;
+  users.set(user.username, user);
+  
+  res.json({
+    code: 2000,
+    data: {
+      avatar: user.avatar
+    },
+    msg: '头像修改成功'
+  });
+};
+
+// 修改密码
+exports.updatePassword = (req, res) => {
+  const { oldPassword, newPassword } = req.body;
+  
+  // 这里应该从请求头获取token并验证，然后获取对应的用户信息
+  // 为了简化，我们直接使用模拟用户
+  if (mockUser.password !== oldPassword) {
+    return res.json({
+      code: 5000,
+      msg: '旧密码错误'
+    });
+  }
+  
+  // 更新密码
+  mockUser.password = newPassword;
+  users.set(mockUser.username, mockUser);
+  
+  res.json({
+    code: 2000,
+    msg: '密码修改成功'
+  });
+};
+
+// 登出
+exports.logout = (req, res) => {
+  const { refreshToken } = req.body;
+  
+  // 移除refreshToken
+  if (refreshToken) {
+    refreshTokens.delete(refreshToken);
+  }
+  
+  res.json({
+    code: 2000,
+    msg: '登出成功'
+  });
+};
+
+// 刷新Token
+exports.refreshToken = (req, res) => {
+  const { refreshToken } = req.body;
+  
+  if (!refreshToken || !refreshTokens.has(refreshToken)) {
+    return res.json({
+      code: 5000,
+      msg: '无效的refreshToken'
+    });
+  }
+  
+  const tokenData = refreshTokens.get(refreshToken);
+  
+  // 检查refreshToken是否过期
+  if (Date.now() > tokenData.expiresAt) {
+    refreshTokens.delete(refreshToken);
+    return res.json({
+      code: 5000,
+      msg: 'refreshToken已过期'
+    });
+  }
+  
+  // 查找用户
+  let user = null;
+  for (let [key, value] of users.entries()) {
+    if (value.id === tokenData.userId) {
+      user = value;
+      break;
+    }
+  }
+  
+  if (!user) {
+    return res.json({
+      code: 5000,
+      msg: '用户不存在'
+    });
+  }
+  
+  // 生成新的tokens
+  const newToken = generateToken(user);
+  const newRefreshToken = generateRefreshToken(user);
+  
+  // 移除旧的refreshToken
+  refreshTokens.delete(refreshToken);
+  
+  res.json({
+    code: 2000,
+    data: {
+      token: newToken,
+      refreshToken: newRefreshToken
+    },
+    msg: 'Token刷新成功'
+  });
+};

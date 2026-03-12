@@ -6,7 +6,7 @@ const prefix = '/recycle'
  */
 export function loadDataList(params) {
   return http.request({
-    url: `${prefix}/loadRecycleList/`,
+    url: `${prefix}/loadRecycleList`,
     method: 'GET',
     params
   })

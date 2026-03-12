@@ -9,15 +9,23 @@ class WebSocketManager {
     this.ws = null
     this.reconnectTimer = null
     this.heartbeatTimer = null
-    this.heartbeatTimeoutTimer = null // 心跳响应超时定时器
+    this.heartbeatTimeoutTimer = null
     this.reconnectCount = 0
-    this.maxReconnectCount = 5
-    this.reconnectInterval = 3000 // 3秒
-    this.heartbeatInterval = 30000 // 30秒
-    this.heartbeatTimeout = 10000 // 心跳响应超时时间：10秒
-    this.pongReceived = true // 是否收到 pong 响应
-    this.listeners = new Map() // 存储事件监听器
-    this.isManualClose = false // 是否手动关闭
+    this.maxReconnectCount = 10
+    this.baseReconnectInterval = 2000
+    this.maxReconnectInterval = 30000
+    this.heartbeatInterval = 30000
+    this.heartbeatTimeout = 10000
+    this.pongReceived = true
+    this.listeners = new Map()
+    this.isManualClose = false
+    this.wsUrl = null
+    this.connectionState = 'disconnected'
+    this.lastConnectTime = 0
+    this.latencyHistory = []
+    this.uploadSession = null
+    this.reconnectBackoffFactor = 1.5
+    this.jitterFactor = 0.3
   }
 
   /**
@@ -25,24 +33,18 @@ class WebSocketManager {
    * @param {string} url - WebSocket 地址
    */
   connect(url) {
-    if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      console.log('WebSocket 已连接')
-      return
-    }
-
     try {
-            if (!url) {
-        const env = getAppEnvConfig()
-        const apiUrl = env.VITE_GLOB_API_URL || 'http://localhost:8082'
-        const wsProtocol = apiUrl.startsWith('https') ? 'wss' : 'ws'
-        const wsHost = apiUrl.replace(/^https?:\/\//, '')
-        url = `${wsProtocol}://${wsHost}/ws/upload`
-      }
-
-      this.ws = new WebSocket(url)
-
+      this.wsUrl = url || this.getWsUrl()
+      this.setConnectionState('connecting')
+      this.lastConnectTime = Date.now()
+      
+      console.log(`[WebSocket] Connecting to ${this.wsUrl} (attempt ${this.reconnectCount + 1})`)
+      
+      this.ws = new WebSocket(this.wsUrl)
+      
       this.ws.onopen = () => {
-        console.log('WebSocket 连接成功')
+        console.log('[WebSocket] 连接成功')
+        this.setConnectionState('connected')
         this.reconnectCount = 0
         this.isManualClose = false
         this.startHeartbeat()
@@ -54,54 +56,108 @@ class WebSocketManager {
           const data = JSON.parse(event.data)
           this.handleMessage(data)
         } catch (error) {
-          console.error('WebSocket 消息解析失败:', error)
-          // 如果不是 JSON，直接传递原始数据
-          this.emit('message', event.data)
+          console.error('[WebSocket] 消息解析失败:', error)
         }
       }
 
       this.ws.onerror = (error) => {
-        console.error('WebSocket 错误:', error)
+        console.error('[WebSocket] 错误:', error)
+        this.setConnectionState('error')
         this.emit('error', error)
       }
 
-      this.ws.onclose = () => {
-        console.log('WebSocket 连接关闭')
+      this.ws.onclose = (event) => {
+        console.log(`[WebSocket] 连接关闭, code: ${event.code}, reason: ${event.reason}`)
+        this.setConnectionState('disconnected')
         this.stopHeartbeat()
-        this.emit('close')
-
-        // 如果不是手动关闭，尝试重连
+        this.emit('close', event)
+        
         if (!this.isManualClose && this.reconnectCount < this.maxReconnectCount) {
           this.reconnect()
         }
       }
     } catch (error) {
-      console.error('WebSocket 连接失败:', error)
+      console.error('[WebSocket] 连接失败:', error)
+      this.setConnectionState('error')
       this.emit('error', error)
+      
+      if (!this.isManualClose && this.reconnectCount < this.maxReconnectCount) {
+        this.reconnect()
+      }
     }
   }
 
   /**
+   * 获取 WebSocket URL
+   */
+  getWsUrl() {
+    const { VITE_GLOB_API_URL } = getAppEnvConfig()
+    // 将 http:// 或 https:// 转换为 ws:// 或 wss://
+    return VITE_GLOB_API_URL.replace(/^http/, 'ws')
+  }
+
+  /**
    * 处理接收到的消息
+   * @param {Object} data - 消息数据
    */
   handleMessage(data) {
-    // 特殊处理 pong 消息（心跳响应）
     if (data.type === 'pong') {
       this.pongReceived = true
-      // 清除心跳超时定时器
+      
+      if (data.timestamp) {
+        const latency = Date.now() - data.timestamp
+        this.updateLatency(latency)
+        if (latency > 1000) {
+          console.warn(`[WebSocket] 高延迟: ${latency}ms`)
+        }
+      }
+      
       if (this.heartbeatTimeoutTimer) {
         clearTimeout(this.heartbeatTimeoutTimer)
         this.heartbeatTimeoutTimer = null
       }
-      // pong 消息不触发通用 message 事件，只用于心跳检测
       return
     }
 
-    // 普通消息：根据消息类型分发
+    if (data.type === 'connection_ready') {
+      console.log('[WebSocket] 服务端连接就绪')
+      this.emit('connection_ready', data.data)
+      return
+    }
+
+    if (data.type === 'connection_terminated') {
+      console.warn(`[WebSocket] 连接被服务端终止: ${data.data.reason}`)
+      this.emit('connection_terminated', data.data)
+      return
+    }
+
+    if (data.type === 'upload_session_ready') {
+      console.log('[WebSocket] 上传会话已建立')
+      this.emit('upload_session_ready', data.data)
+      return
+    }
+
+    if (data.type === 'upload_progress_ack') {
+      this.emit('upload_progress_ack', data.data)
+      return
+    }
+
+    if (data.type === 'upload_complete_ack') {
+      console.log('[WebSocket] 文件上传完成确认')
+      this.uploadSession = null
+      this.emit('upload_complete_ack', data.data)
+      return
+    }
+
+    if (data.type === 'error') {
+      console.error('[WebSocket] 服务端错误:', data.data.message)
+      this.emit('server_error', data.data)
+      return
+    }
+
     if (data.type) {
       this.emit(data.type, data)
     }
-    // 通用消息事件（不包括 pong）
     this.emit('message', data)
   }
 
@@ -111,10 +167,19 @@ class WebSocketManager {
    */
   send(data) {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      const message = typeof data === 'string' ? data : JSON.stringify(data)
-      this.ws.send(message)
+      try {
+        const message = typeof data === 'string' ? data : JSON.stringify(data)
+        this.ws.send(message)
+      } catch (error) {
+        console.error('WebSocket 发送消息失败:', error)
+        this.emit('error', error)
+      }
     } else {
-      console.warn('WebSocket 未连接，无法发送消息')
+      console.error('WebSocket 未连接，无法发送消息')
+      // 尝试重连后再发送
+      if (!this.isManualClose && this.reconnectCount < this.maxReconnectCount) {
+        this.reconnect()
+      }
     }
   }
 
@@ -171,26 +236,22 @@ class WebSocketManager {
    */
   startHeartbeat() {
     this.stopHeartbeat()
-    this.pongReceived = true // 初始化时设为 true，避免首次心跳就触发重连
+    this.pongReceived = true
     
     this.heartbeatTimer = setInterval(() => {
       if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-        // 发送心跳
-        this.send({ type: 'ping' })
+        if (!this.pongReceived) {
+          console.warn('[WebSocket] 心跳超时，关闭连接')
+          this.ws.close()
+          return
+        }
         
-        // 重置 pong 接收标记
         this.pongReceived = false
+        this.send({ type: 'ping', timestamp: Date.now() })
         
-        // 设置心跳响应超时检测
-        // 如果超过指定时间未收到 pong，认为连接断开，触发重连
         this.heartbeatTimeoutTimer = setTimeout(() => {
-          if (!this.pongReceived) {
-            console.warn(`心跳响应超时（超过${this.heartbeatTimeout / 1000}秒未收到pong），连接可能已断开，准备重连...`)
-            // 心跳超时，主动关闭连接触发重连
-            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-              this.ws.close()
-            }
-          }
+          console.warn('[WebSocket] 心跳响应超时')
+          this.ws.close()
         }, this.heartbeatTimeout)
       }
     }, this.heartbeatInterval)
@@ -204,12 +265,30 @@ class WebSocketManager {
       clearInterval(this.heartbeatTimer)
       this.heartbeatTimer = null
     }
-    // 清除心跳超时定时器
     if (this.heartbeatTimeoutTimer) {
       clearTimeout(this.heartbeatTimeoutTimer)
       this.heartbeatTimeoutTimer = null
     }
-    this.pongReceived = true // 重置标记
+    this.pongReceived = true
+  }
+
+  /**
+   * 计算重连间隔（指数退避 + 随机抖动）
+   */
+  calculateReconnectInterval() {
+    const exponentialDelay = Math.min(
+      this.baseReconnectInterval * Math.pow(this.reconnectBackoffFactor, this.reconnectCount),
+      this.maxReconnectInterval
+    )
+    
+    const jitter = exponentialDelay * this.jitterFactor
+    const randomJitter = (Math.random() - 0.5) * 2 * jitter
+    
+    const finalDelay = Math.max(exponentialDelay + randomJitter, this.baseReconnectInterval)
+    
+    console.log(`[WebSocket] 重连延迟计算: ${Math.round(finalDelay)}ms (指数: ${Math.round(exponentialDelay)}ms, 抖动: ${Math.round(randomJitter)}ms)`)
+    
+    return Math.round(finalDelay)
   }
 
   /**
@@ -221,12 +300,15 @@ class WebSocketManager {
     }
 
     this.reconnectCount++
-    console.log(`尝试重连 WebSocket (${this.reconnectCount}/${this.maxReconnectCount})...`)
+    const reconnectDelay = this.calculateReconnectInterval()
+    
+    console.log(`[WebSocket] 尝试重连 (${this.reconnectCount}/${this.maxReconnectCount}), ${reconnectDelay}ms 后重试...`)
+    this.emit('reconnecting', { count: this.reconnectCount, delay: reconnectDelay })
 
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null
       this.connect()
-    }, this.reconnectInterval)
+    }, reconnectDelay)
   }
 
   /**
@@ -234,24 +316,60 @@ class WebSocketManager {
    */
   close() {
     this.isManualClose = true
+    this.setConnectionState('disconnected')
     this.stopHeartbeat()
+    
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer)
       this.reconnectTimer = null
     }
+    
     if (this.ws) {
       this.ws.close()
       this.ws = null
     }
-    this.listeners.clear()
+    
+    console.log('[WebSocket] 连接已关闭')
+    this.emit('close')
+  }
+
+  /**
+   * 设置连接状态
+   */
+  setConnectionState(state) {
+    const oldState = this.connectionState
+    this.connectionState = state
+    
+    if (oldState !== state) {
+      console.log(`[WebSocket] 状态变更: ${oldState} -> ${state}`)
+      this.emit('state_change', { oldState, newState: state })
+    }
+  }
+
+  /**
+   * 更新延迟历史
+   */
+  updateLatency(latency) {
+    this.latencyHistory.push(latency)
+    if (this.latencyHistory.length > 10) {
+      this.latencyHistory.shift()
+    }
+  }
+
+  /**
+   * 获取平均延迟
+   */
+  getAverageLatency() {
+    if (this.latencyHistory.length === 0) return 0
+    const sum = this.latencyHistory.reduce((a, b) => a + b, 0)
+    return Math.round(sum / this.latencyHistory.length)
   }
 
   /**
    * 获取连接状态
    */
   getReadyState() {
-    if (!this.ws) return WebSocket.CLOSED
-    return this.ws.readyState
+    return this.ws ? this.ws.readyState : WebSocket.CLOSED
   }
 
   /**
@@ -259,6 +377,83 @@ class WebSocketManager {
    */
   isConnected() {
     return this.ws && this.ws.readyState === WebSocket.OPEN
+  }
+
+  /**
+   * 获取连接信息
+   */
+  getConnectionInfo() {
+    return {
+      state: this.connectionState,
+      readyState: this.getReadyState(),
+      isConnected: this.isConnected(),
+      reconnectCount: this.reconnectCount,
+      maxReconnectCount: this.maxReconnectCount,
+      averageLatency: this.getAverageLatency(),
+      lastConnectTime: this.lastConnectTime,
+      hasUploadSession: !!this.uploadSession
+    }
+  }
+
+  /**
+   * 开始上传会话
+   */
+  startUploadSession(fileInfo) {
+    this.uploadSession = {
+      fileId: fileInfo.fileId,
+      filename: fileInfo.filename,
+      totalSize: fileInfo.totalSize,
+      totalChunks: fileInfo.totalChunks,
+      startTime: Date.now(),
+      uploadedChunks: 0
+    }
+    
+    this.send({
+      type: 'upload_start',
+      ...fileInfo
+    })
+  }
+
+  /**
+   * 发送上传进度
+   */
+  sendUploadProgress(progress) {
+    if (this.uploadSession) {
+      this.uploadSession.uploadedChunks = progress.uploadedChunks || 0
+      
+      this.send({
+        type: 'upload_progress',
+        fileId: this.uploadSession.fileId,
+        filename: this.uploadSession.filename,
+        uploadedChunks: this.uploadSession.uploadedChunks,
+        totalChunks: this.uploadSession.totalChunks
+      })
+    }
+  }
+
+  /**
+   * 完成上传会话
+   */
+  completeUploadSession() {
+    if (this.uploadSession) {
+      this.send({
+        type: 'upload_complete',
+        fileId: this.uploadSession.fileId
+      })
+    }
+  }
+
+  /**
+   * 上传错误
+   */
+  reportUploadError(error) {
+    if (this.uploadSession) {
+      this.send({
+        type: 'upload_error',
+        fileId: this.uploadSession.fileId,
+        error: error.message || error
+      })
+    }
   }
 }
 

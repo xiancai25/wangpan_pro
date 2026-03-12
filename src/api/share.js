@@ -6,7 +6,7 @@ const prefix = '/share'
  */
 export function loadShareList(params) {
   return http.request({
-    url: `${prefix}/loadShareList/`,
+    url: `${prefix}/loadShareList`,
     method: 'GET',
     params
   })

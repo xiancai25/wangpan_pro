@@ -26,9 +26,9 @@
         <el-dropdown>
           <div class="user-info">
             <div class="avatar">
-              <Avatar :userId="userInfo.id" :avatar="userInfo.avatar" :timestamp="timestamp" />
+              <Avatar :userId="userInfo?.id || 0" :avatar="userInfo?.avatar || ''" :timestamp="timestamp" />
             </div>
-            <span class="nickname">{{ userInfo.nickname }}</span>
+            <span class="nickname">{{ userInfo?.nickname || '用户' }}</span>
           </div>
           <template #dropdown>
             <el-dropdown-menu>
@@ -103,14 +103,18 @@ const uploadCallbackHandler = () => {
 }
 
 const updateAvatar = () => {
-  uploadAvatarRef.value.show(userInfo.value)
+  if (userInfo.value) {
+    uploadAvatarRef.value.show(userInfo.value)
+  }
 }
 const updatePassword = () => {
   uploadPasswordRef.value.show()
 }
 const uploadAvatarSuccess = () => {
-  delete userInfo.value.avatar
-  VueCookie.set('userInfo', userInfo.value, 0)
+  if (userInfo.value) {
+    delete userInfo.value.avatar
+    VueCookie.set('userInfo', userInfo.value, 0)
+  }
   timestamp.value = new Date().getTime()
 }
 const handleLogout = () => {

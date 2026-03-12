@@ -7,7 +7,7 @@ const prefix = '/file'
  */
 export function loadDataList(params) {
   return http.request({
-    url: `${prefix}/loadDataList/`,
+    url: `${prefix}/loadDataList`,
     method: 'GET',
     params
   })
@@ -21,10 +21,9 @@ export function uploadFile(formData, config) {
     url: `${prefix}/uploadFile`,
     method: 'POST',
     data: formData,
-    timeout: 50 * 1000,
+    timeout: 5 * 60 * 1000, // 5分钟
     ...config,
     headers: {
-      'Content-Type': ContentTypeEnum.FORM_DATA,
       ignoreCancelToken: true
     }
   })

@@ -1,0 +1,35 @@
+[
+  {
+    "id": "file_1773319325392",
+    "name": "测试文件.txt",
+    "size": 60,
+    "type": "doc",
+    "parentId": "folder_0",
+    "userId": "user_1",
+    "createTime": "2026-03-12T12:42:05.402Z",
+    "updateTime": "2026-03-12T12:42:05.402Z",
+    "url": "/uploads/files/file_1773319325392.txt"
+  },
+  {
+    "id": "file_1773319909796",
+    "name": "测试文件.txt",
+    "size": 60,
+    "type": "doc",
+    "parentId": "folder_0",
+    "userId": "user_1",
+    "createTime": "2026-03-12T12:51:49.802Z",
+    "updateTime": "2026-03-12T12:51:49.802Z",
+    "url": "/uploads/files/file_1773319909796.txt"
+  },
+  {
+    "id": "file_1773320131889",
+    "name": "测试文件.txt",
+    "size": 60,
+    "type": "doc",
+    "parentId": "folder_0",
+    "userId": "user_1",
+    "createTime": "2026-03-12T12:55:31.894Z",
+    "updateTime": "2026-03-12T12:55:31.894Z",
+    "url": "/uploads/files/file_1773320131889.txt"
+  }
+]
