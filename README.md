@@ -2,7 +2,6 @@
 
 该项目是一个使用 Element Plus + VUE3 构建的一个仿新版百度云网盘前端项目。
 
-该项目是 [Naive UI Admin](https://github.com/jekip/naive-ui-admin) 的实践，将 Naive UI Admin 的UI框架修改为 Element Plus，TS修改为JS（[Naive Ui Admin JS](https://github.com/SX-Code/naive-admin-js)），并仿新版百度云盘完成项目。
 
 主要包含下面的功能：
 - 文件上传功能：文件切片上传。
@@ -11,23 +10,6 @@
 
 前端技术：vite vue + axios + pinia + router + js + Element Plus
 
-## 项目预览
-[在线预览](http://web.sxcode.rr.nu/mypan/)
-
-### 主页面
-![](https://gcore.jsdelivr.net/gh/sx-code/tuchuang@main/mypan/mypan-home.png)
-### 图片预览
-![](https://gcore.jsdelivr.net/gh/sx-code/tuchuang@main/mypan/mypan-image.png)
-### 音频预览
-![](https://gcore.jsdelivr.net/gh/sx-code/tuchuang@main/mypan/mypan-music.png)
-### 视频预览
-![](https://gcore.jsdelivr.net/gh/sx-code/tuchuang@main/mypan/mypan-video.png)
-### 文档预览
-![](https://gcore.jsdelivr.net/gh/sx-code/tuchuang@main/mypan/mypan-doc.png)
-
-## Recommended IDE Setup
-
-[VSCode](https://code.visualstudio.com/) + [Volar](https://marketplace.visualstudio.com/items?itemName=Vue.volar) (and disable Vetur) + [TypeScript Vue Plugin (Volar)](https://marketplace.visualstudio.com/items?itemName=Vue.vscode-typescript-vue-plugin).
 
 ## 自定义项目
 
