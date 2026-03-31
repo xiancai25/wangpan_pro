@@ -6,6 +6,7 @@ const userController = require('../controllers/user');
 const upload = multer({ storage: multer.memoryStorage() });
 
 // 用户相关路由
+router.get('/checkCode', userController.checkCode);
 router.post('/sendEmailCode', userController.sendEmailCode);
 router.post('/register', userController.register);
 router.post('/login', userController.login);

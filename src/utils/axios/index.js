@@ -145,7 +145,8 @@ const transform = {
       throw new Error('请求出错，请稍候重试')
     }
     //  这里 code，data，message为 后台统一的字段，需要修改为项目自己的接口返回格式
-    const { code, data: result, message } = data
+    const { code, data: result } = data
+    const message = data.message || data.msg
     // 请求成功
     const hasSuccess = data && Reflect.has(data, 'code') && code === ResultEnum.SUCCESS
     // 是否显示提示信息
@@ -172,7 +173,7 @@ const transform = {
       return result
     }
     // 接口请求错误，统一提示错误信息 这里逻辑可以根据项目进行修改
-    let errMsg = message
+    let errMsg = message || '请求失败'
     switch (code) {
       // 请求失败
       case ResultEnum.BUSSINESS_ERROR:

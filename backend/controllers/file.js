@@ -414,11 +414,21 @@ exports.delFile = (req, res) => {
   const { id } = req.params;
   const ids = recycleStore.toArray(id);
 
+  if (!ids.length) {
+    return res.json({
+      code: 5000,
+      msg: '缺少删除文件ID'
+    });
+  }
+
+  let hitCount = 0;
+
   ids.forEach((itemId) => {
     const file = metadataStore.getFile(itemId);
     const folder = metadataStore.getFolder(itemId);
 
     if (file) {
+      hitCount += 1;
       recycleStore.add({
         id: `recycle_${Date.now()}_${file.id}`,
         fileId: file.id,
@@ -439,6 +449,7 @@ exports.delFile = (req, res) => {
     }
 
     if (folder) {
+      hitCount += 1;
       recycleStore.add({
         id: `recycle_${Date.now()}_${folder.id}`,
         fileId: folder.id,
@@ -456,6 +467,13 @@ exports.delFile = (req, res) => {
       metadataStore.deleteFolder(folder.id);
     }
   });
+
+  if (hitCount === 0) {
+    return res.json({
+      code: 5000,
+      msg: '未找到可删除的文件或文件夹'
+    });
+  }
   
   res.json({
     code: 2000,

@@ -1,5 +1,5 @@
 import { PageEnum } from '@/enums/pageEnum'
-import { createRouter, createWebHashHistory, onBeforeRouteUpdate } from 'vue-router'
+import { createRouter, createWebHashHistory } from 'vue-router'
 import { createRouterGuards } from './router-guards'
 import settingroutes from './modules/settings'
 import homeroutes from './modules/home'
@@ -66,18 +66,3 @@ export default router
 // beforeRouteLeave (to, from, next) {
 //   // ...
 // }
-function clonedeep(obj)
-{
-  if(typeof obj!=='object'||obj===null)
-  {
-    return obj
-  }
-  let res=Array.isArray(obj)? []:{}
-  for(let i in obj)
-  {
-    if(obj.hasownProperty(i))
-    {
-      res[obj]=clonedeep(obj[i])
-    }
-  }
-}

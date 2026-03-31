@@ -10,15 +10,9 @@
       </template>
     </div>
     <div class="select-btn">
-      <el-upload
-        name="file"
-        :show-file-list="false"
-        accept=".png,.PNG,.jpg,.JPG,.jpeg,.gif,.GIF,.bmp,.MP"
-        :multiple="false"
-        :http-request="handleUploadFile"
-      >
-        <el-button type="primary">选择</el-button>
-      </el-upload>
+      <input ref="fileInputRef" type="file" accept=".png,.PNG,.jpg,.JPG,.jpeg,.gif,.GIF,.bmp,.BMP" style="display: none"
+        @change="handleFileChange" />
+      <el-button type="primary" @click="triggerSelectFile">选择</el-button>
     </div>
   </div>
 </template>
@@ -40,15 +34,25 @@ const props = defineProps({
 
 const timestamp = ref(new Date())
 const localFile = ref(null)
+const fileInputRef = ref(null)
 const emit = defineEmits()
-const handleUploadFile = async (file) => {
-  file = file.file
+const triggerSelectFile = () => {
+  fileInputRef.value?.click()
+}
+
+const handleFileChange = (e) => {
+  const file = e.target.files?.[0]
+  if (!file) return
+
   let img = new FileReader()
   img.readAsDataURL(file)
   img.onload = ({ target }) => {
     localFile.value = target.result
   }
   emit('update:modelValue', file)
+
+  // 清空 input，允许重复选择同一文件
+  e.target.value = ''
 }
 </script>
 <style lang="scss">
@@ -56,6 +60,7 @@ const handleUploadFile = async (file) => {
   display: flex;
   justify-content: center;
   align-items: end;
+
   .avatar-show {
     background-color: rgb(245, 245, 245);
     width: 120px;
@@ -65,20 +70,24 @@ const handleUploadFile = async (file) => {
     justify-content: center;
     overflow: hidden;
     position: relative;
+
     .iconfont {
       font-size: 50px;
       color: #ddd;
     }
+
     img {
       width: 100%;
       height: 100%;
     }
+
     .op {
       position: absolute;
       color: #0e8aef;
       top: 80px;
     }
   }
+
   .select-btn {
     margin-left: 10px;
     vertical-align: bottom;

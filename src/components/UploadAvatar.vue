@@ -42,7 +42,10 @@ const formData = ref({})
 
 const show = (data) => {
   formData.value = Object.assign({}, data)
-  formData.value.avatar = { userId: data.id, qqAvatar: data.avatar }
+  formData.value.avatar = {
+    userId: data.id || data.userId,
+    qqAvatar: data.avatar || data.qqAvatar
+  }
   dialogConfig.show = true
 }
 defineExpose({ show })
@@ -54,7 +57,7 @@ const submitForm = async () => {
   }
   const params = new FormData()
   params.append('avatar', formData.value.avatar)
-  params.append('userId', formData.value.id)
+  params.append('userId', formData.value.id || formData.value.userId)
   await updateUserAvatar(params)
   dialogConfig.show = false
   emit('upload-success')

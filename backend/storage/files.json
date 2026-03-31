@@ -1,27 +1,5 @@
 [
   {
-    "id": "file_1774960203411",
-    "name": "d1ba1d28bfa444908cd670b7736fb73a.png",
-    "size": 419814,
-    "type": "image",
-    "parentId": "folder_0",
-    "userId": "user_1",
-    "createTime": "2026-03-31T12:30:03.453Z",
-    "updateTime": "2026-03-31T12:30:03.453Z",
-    "url": "/uploads/files/file_1774960203411.png"
-  },
-  {
-    "id": "file_1774960203439",
-    "name": "Webpack前端面试高频问题汇总（含标准答案+得分要点）.docx",
-    "size": 13387,
-    "type": "doc",
-    "parentId": "folder_0",
-    "userId": "user_1",
-    "createTime": "2026-03-31T12:30:03.470Z",
-    "updateTime": "2026-03-31T12:30:03.470Z",
-    "url": "/uploads/files/file_1774960203439.docx"
-  },
-  {
     "id": "file_1774960203694",
     "name": "AI大模型开发（Python）V6.5-详细版大纲.pdf",
     "size": 6439412,

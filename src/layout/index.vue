@@ -2,21 +2,16 @@
   <div class="framework">
     <div class="header">
       <div class="logo">
-        <div class="name">我的云盘</div>
+        <div class="name">云加网盘</div>
       </div>
       <div class="right-panel">
-        <el-popover
-          placement="bottom"
-          width="auto"
-          popper-style="padding:0px;border-radius:8px;"
-          trigger="click"
-          :offset="30"
-          :hide-after="10"
-          v-model:visible="transferVisible"
-        >
+        <el-popover placement="bottom" width="auto" popper-style="padding:0px;border-radius:8px;" trigger="click"
+          :offset="30" :hide-after="10" v-model:visible="transferVisible">
           <template #reference>
             <span class="btn-radius">
-              <el-icon class="rotate" color="#454d5a"><SwapOutlined /></el-icon>
+              <el-icon class="rotate" color="#454d5a">
+                <SwapOutlined />
+              </el-icon>
             </span>
           </template>
           <template #default>
@@ -26,7 +21,8 @@
         <el-dropdown>
           <div class="user-info">
             <div class="avatar">
-              <Avatar :userId="userInfo?.id || 0" :avatar="userInfo?.avatar || ''" :timestamp="timestamp" />
+              <Avatar :userId="userInfo?.id || userInfo?.userId || 0" :avatar="userInfo?.avatar || ''"
+                :timestamp="timestamp" />
             </div>
             <span class="nickname">{{ userInfo?.nickname || '用户' }}</span>
           </div>
@@ -69,14 +65,16 @@ import VueCookie from 'vue-cookies'
 import UploadAvatar from '@/components/UploadAvatar.vue'
 import UploadPassword from '@/components/UploadPassword.vue'
 import { logout } from '@/api/user'
+import { PageEnum } from '@/enums/pageEnum'
 import { useRouter } from 'vue-router'
-import { ElMessageBox } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import FileUploader from '@/components/FileUploader.vue'
 import { useUserStore } from '@/store/modules/user'
 import { clearTokens } from '@/utils/auth'
 
 const router = useRouter()
 const userSore = useUserStore()
+const LOGIN_PATH = PageEnum.BASE_LOGIN
 const timestamp = ref(0)
 const uploadAvatarRef = ref()
 const uploadPasswordRef = ref()
@@ -85,6 +83,17 @@ const asideMenuRef = ref()
 const routerViewRef = ref()
 const transferVisible = ref(false)
 const userInfo = ref(VueCookie.get('userInfo'))
+
+const getCurrentUserInfo = () => {
+  const cookieUser = VueCookie.get('userInfo') || {}
+  const current = userInfo.value || {}
+  const merged = { ...cookieUser, ...current }
+  return {
+    ...merged,
+    id: merged.id || merged.userId,
+    userId: merged.userId || merged.id
+  }
+}
 
 const addFile = (data) => {
   const { file, filePid } = data
@@ -103,18 +112,24 @@ const uploadCallbackHandler = () => {
 }
 
 const updateAvatar = () => {
-  if (userInfo.value) {
-    uploadAvatarRef.value.show(userInfo.value)
+  const currentUser = getCurrentUserInfo()
+  if (!currentUser?.id) {
+    ElMessage.warning('未获取到用户信息，请重新登录后重试')
+    return
+  }
+  if (uploadAvatarRef.value?.show) {
+    uploadAvatarRef.value.show(currentUser)
   }
 }
 const updatePassword = () => {
   uploadPasswordRef.value.show()
 }
 const uploadAvatarSuccess = () => {
-  if (userInfo.value) {
-    delete userInfo.value.avatar
-    VueCookie.set('userInfo', userInfo.value, 0)
-  }
+  const currentUser = getCurrentUserInfo()
+  delete currentUser.avatar
+  delete currentUser.qqAvatar
+  userInfo.value = currentUser
+  VueCookie.set('userInfo', currentUser, 0)
   timestamp.value = new Date().getTime()
 }
 const handleLogout = () => {
@@ -129,9 +144,9 @@ const handleLogout = () => {
       // 清除 Token
       clearTokens()
       VueCookie.remove('userInfo')
-      router.push('login')
+      router.push(LOGIN_PATH)
     })
-    .catch(() => {})
+    .catch(() => { })
 }
 </script>
 
@@ -140,6 +155,7 @@ const handleLogout = () => {
   height: 100%;
   min-width: 1080px;
 }
+
 .header {
   box-shadow: 0 3px 10px 0 rgb(0 0 0 / 6%);
   height: 56px;
@@ -150,13 +166,16 @@ const handleLogout = () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+
   .logo {
     display: flex;
     align-items: center;
+
     .icon-pan {
       font-size: 40px;
       color: #1296db;
     }
+
     .name {
       font-weight: bold;
       margin-left: 5px;
@@ -164,12 +183,15 @@ const handleLogout = () => {
       color: #05a1f5;
     }
   }
+
   .right-panel {
     display: flex;
     align-items: center;
+
     .icon-transfer {
       cursor: pointer;
     }
+
     .btn-radius {
       border-radius: 32px;
       width: 28px;
@@ -180,27 +202,33 @@ const handleLogout = () => {
       align-items: center;
       cursor: pointer;
       font-weight: bold;
+
       .rotate {
         transform: rotate(90deg);
       }
     }
+
     .user-info {
       margin-right: 10px;
       display: flex;
       align-items: center;
       cursor: pointer;
+
       .avatar {
         margin: 0px 5px 0px 15px;
       }
+
       .nick-name {
         color: #05a1f5;
       }
     }
   }
 }
+
 .body {
   height: calc(100% - 56px);
   display: flex;
+
   .body-content {
     flex: 1;
     width: 0;

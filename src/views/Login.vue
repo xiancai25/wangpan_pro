@@ -3,38 +3,22 @@
     <div class="bg"></div>
     <div class="login-panel">
       <el-form :model="formData" :rules="rules" ref="loginFormRef" class="login-register">
-        <div class="login-title">我的云盘</div>
+        <div class="login-title">云加网盘</div>
         <el-form-item prop="email">
-          <el-input
-            clearable
-            placeholder="请输入邮箱"
-            v-model.trim="formData.email"
-            :prefix-icon="MailOutlined"
-            maxLength="150"
-          />
+          <el-input clearable placeholder="请输入邮箱" v-model.trim="formData.email" :prefix-icon="MailOutlined"
+            maxLength="150" />
         </el-form-item>
         <el-form-item prop="password" v-if="opType == 1">
-          <el-input
-            show-password
-            type="password"
-            placeholder="请输入密码"
-            v-model.trim="formData.password"
-            :prefix-icon="LockOutlined"
-            maxLength="20"
-          />
+          <el-input show-password type="password" placeholder="请输入密码" v-model.trim="formData.password"
+            :prefix-icon="LockOutlined" maxLength="20" />
         </el-form-item>
         <!-- 注册 -->
         <div v-if="opType == 0 || opType == 2">
           <el-form-item prop="emailCode">
             <div class="send-email-panel">
-              <el-input
-                placeholder="请输入邮箱验证码"
-                v-model.trim="formData.emailCode"
-                :prefix-icon="SafetyCertificateOutlined"
-              />
-              <el-button class="send-mail-btn" type="primary" @click="getEmailCode"
-                >获取邮箱验证码</el-button
-              >
+              <el-input placeholder="请输入邮箱验证码" v-model.trim="formData.emailCode"
+                :prefix-icon="SafetyCertificateOutlined" />
+              <el-button class="send-mail-btn" type="primary" @click="getEmailCode">获取邮箱验证码</el-button>
             </div>
             <el-popover placement="left" :width="500" trigger="click">
               <div>
@@ -48,43 +32,22 @@
             </el-popover>
           </el-form-item>
           <el-form-item prop="nickname" v-if="opType == 0">
-            <el-input
-              placeholder="请输入昵称"
-              v-model.trim="formData.nickname"
-              :prefix-icon="UserOutlined"
-              maxLength="20"
-            />
+            <el-input placeholder="请输入昵称" v-model.trim="formData.nickname" :prefix-icon="UserOutlined" maxLength="20" />
           </el-form-item>
           <!-- 注册密码，找回密码 -->
           <el-form-item prop="registerPassword">
-            <el-input
-              show-password
-              type="password"
-              placeholder="请输入密码"
-              v-model.trim="formData.registerPassword"
-              :prefix-icon="LockOutlined"
-              maxLength="20"
-            />
+            <el-input show-password type="password" placeholder="请输入密码" v-model.trim="formData.registerPassword"
+              :prefix-icon="LockOutlined" maxLength="20" />
           </el-form-item>
           <el-form-item prop="reRegisterPassword">
-            <el-input
-              show-password
-              type="password"
-              placeholder="请再次输入密码"
-              v-model.trim="formData.reRegisterPassword"
-              :prefix-icon="LockOutlined"
-              maxLength="20"
-            />
+            <el-input show-password type="password" placeholder="请再次输入密码" v-model.trim="formData.reRegisterPassword"
+              :prefix-icon="LockOutlined" maxLength="20" />
           </el-form-item>
         </div>
         <el-form-item prop="checkCode">
           <div class="check-code-panel">
-            <el-input
-              placeholder="请输入验证码"
-              v-model.trim="formData.checkCode"
-              :prefix-icon="SafetyCertificateOutlined"
-              @keyup.enter="doSubmit"
-            />
+            <el-input placeholder="请输入验证码" v-model.trim="formData.checkCode" :prefix-icon="SafetyCertificateOutlined"
+              @keyup.enter="doSubmit" />
             <img :src="checkCodeUrl" class="check-code" @click="changeCheckCode(0)" />
           </div>
         </el-form-item>
@@ -122,30 +85,17 @@
         </div>
       </el-form>
     </div>
-    <Dialog
-      :show="dialogConfig4SendMailCode.show"
-      :title="dialogConfig4SendMailCode.title"
-      :buttons="dialogConfig4SendMailCode.buttons"
-      width="500px"
-      :showCancel="false"
-      @close="dialogConfig4SendMailCode.show = false"
-    >
-      <el-form
-        :model="formData4SendMailCode"
-        :rules="rules"
-        label-width="80px"
-        ref="formRef4SendMailCode"
-      >
+    <Dialog :show="dialogConfig4SendMailCode.show" :title="dialogConfig4SendMailCode.title"
+      :buttons="dialogConfig4SendMailCode.buttons" width="500px" :showCancel="false"
+      @close="dialogConfig4SendMailCode.show = false">
+      <el-form :model="formData4SendMailCode" :rules="rules" label-width="80px" ref="formRef4SendMailCode">
         <el-form-item label="邮箱">
           {{ formData.email }}
         </el-form-item>
         <el-form-item label="验证码" prop="checkCode">
           <div class="check-code-panel">
-            <el-input
-              placeholder="请输入验证码"
-              v-model.trim="formData4SendMailCode.checkCode"
-              :prefix-icon="SafetyCertificateOutlined"
-            />
+            <el-input placeholder="请输入验证码" v-model.trim="formData4SendMailCode.checkCode"
+              :prefix-icon="SafetyCertificateOutlined" />
             <img :src="checkCodeUrl4SendMailCode" class="check-code" @click="changeCheckCode(1)" />
           </div>
         </el-form-item>
@@ -168,11 +118,11 @@ import { useGlobalSetting } from '@/hooks/setting'
 import { setAccessToken, setRefreshToken } from '@/utils/auth'
 
 const route = useRoute()
-const router = useRouter() 
+const router = useRouter()
 const LOGIN_NAME = PageEnum.BASE_LOGIN_NAME
 const globalSetting = useGlobalSetting()
 const api = {
-  checkCode: globalSetting.urlPrefix + '/checkCode'
+  checkCode: globalSetting.apiUrl + '/checkCode'
 }
 const checkRePassword = (rule, value, callback) => {
   if (value !== formData.value.registerPassword) {
@@ -228,7 +178,7 @@ const checkCodeUrl4SendMailCode = ref(api.checkCode)
 onMounted(() => {
   showPanel(1)
   formData.value = {
-    email: '2627311935@qq.com',
+    email: 'test@example.com',
     password: '123456'
   }
 })
@@ -310,23 +260,28 @@ const doSubmit = () => {
           break
         }
         case 1: {
+          params.username = params.email
           const res = await login(params)
           ElMessage.success('登陆成功, 等待跳转即可')
-          
+
           // 保存 Token（如果服务端返回了 Token）
           // 假设返回格式：{ accessToken, refreshToken, expireTime, ...userInfo }
-          if (res.accessToken) {
-            setAccessToken(res.accessToken, res.expireTime)
-            if (res.refreshToken) {
-              setRefreshToken(res.refreshToken)
-            }
+          if (res.token) {
+            setAccessToken(res.token, res.expireTime)
           }
-          
+          if (res.refreshToken) {
+            setRefreshToken(res.refreshToken)
+          }
+
           // 存储cookie（用户信息）
           // 如果服务端返回的 userInfo 在 res 中，需要提取出来
-          const userInfo = res.userInfo || res
-          VueCookie.set('userInfo', JSON.stringify(userInfo), 0)
-          
+          const userInfo = {
+            ...(res.userInfo || res),
+            id: res.userId || res.id,
+            userId: res.userId || res.id
+          }
+          VueCookie.set('userInfo', userInfo, 0)
+
           // 重定向到原始页面
           const toPath = decodeURIComponent(route.query?.redirect || '/')
           if (route.name == LOGIN_NAME) {
@@ -342,6 +297,7 @@ const doSubmit = () => {
         }
       }
     } catch (error) {
+      ElMessage.error(error?.message || error?.msg || '登录失败，请检查账号密码')
       changeCheckCode(0)
     }
   })
@@ -355,6 +311,7 @@ const doSubmit = () => {
   // background-color: rgb(231, 226, 226);
   background-color: rgb(234, 241, 254);
   display: flex;
+
   .bg {
     flex: 1;
     background-size: 800px;
@@ -380,22 +337,27 @@ const doSubmit = () => {
         font-weight: bold;
         margin-bottom: 20px;
       }
+
       .send-email-panel {
         display: flex;
         width: 100%;
         justify-content: space-between;
+
         .send-mail-btn {
           margin-left: 5px;
         }
       }
+
       .rememberme-panel {
         width: 100%;
       }
+
       .no-account {
         width: 100%;
         display: flex;
         justify-content: space-between;
       }
+
       .login-btn-qq {
         width: 100%;
         text-align: center;
@@ -404,6 +366,7 @@ const doSubmit = () => {
         display: flex;
         align-items: center;
         justify-content: center;
+
         img {
           height: 24px;
           margin-left: 10px;
@@ -411,9 +374,11 @@ const doSubmit = () => {
       }
     }
   }
+
   .check-code-panel {
     width: 100%;
     display: flex;
+
     .check-code {
       margin-left: 5px;
       cursor: pointer;
@@ -421,6 +386,7 @@ const doSubmit = () => {
     }
   }
 }
+
 .el-link .el-icon--right.el-icon {
   vertical-align: text-bottom;
 }

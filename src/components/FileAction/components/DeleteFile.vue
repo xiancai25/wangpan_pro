@@ -1,12 +1,6 @@
 <template>
-  <Dialog
-    :show="dialogConfig.show"
-    :title="dialogConfig.title"
-    :buttons="dialogConfig.buttons"
-    :show-cancel="true"
-    width="400px"
-    @close="dialogConfig.show = false"
-  >
+  <Dialog :show="dialogConfig.show" :title="dialogConfig.title" :buttons="dialogConfig.buttons" :show-cancel="true"
+    width="400px" @close="dialogConfig.show = false">
     <div class="delete-info">
       <Icon icon-name="warning" :width="40" />
       <div class="info">
@@ -49,9 +43,9 @@ const dialogConfig = reactive({
 
 function show(data) {
   if (isArray(data)) {
-    delIds = data.map((item) => item.id).join(',')
+    delIds = data.map((item) => item.id || item.fileId).filter(Boolean).join(',')
   } else {
-    delIds = data.id
+    delIds = data.id || data.fileId
   }
   dialogConfig.show = true
 }
@@ -61,7 +55,7 @@ const deleteFile = async () => {
     await delFileApi(delIds)
     emit('delete-success')
   } catch (error) {
-    ElMessage.success('失败成功')
+    ElMessage.error('删除失败')
   }
   dialogConfig.show = false
 }
@@ -73,6 +67,7 @@ defineExpose({
 .delete-info {
   display: flex;
   align-items: center;
+
   .info {
     display: flex;
     flex-direction: column;

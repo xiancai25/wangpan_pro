@@ -42,6 +42,57 @@ const onePixelPng = Buffer.from(
   'base64'
 );
 
+const randomCode = (len = 4) => {
+  const chars = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+  let text = '';
+  for (let i = 0; i < len; i += 1) {
+    text += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return text;
+};
+
+const escapeXml = (str = '') =>
+  String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
+// 获取验证码图片（SVG）
+exports.checkCode = (req, res) => {
+  const code = randomCode(4);
+  const width = 120;
+  const height = 40;
+  const bg = `hsl(${Math.floor(Math.random() * 360)}, 70%, 96%)`;
+  const color = `hsl(${Math.floor(Math.random() * 360)}, 70%, 35%)`;
+
+  const noise = Array.from({ length: 5 })
+    .map(() => {
+      const x1 = Math.floor(Math.random() * width);
+      const y1 = Math.floor(Math.random() * height);
+      const x2 = Math.floor(Math.random() * width);
+      const y2 = Math.floor(Math.random() * height);
+      const stroke = `hsl(${Math.floor(Math.random() * 360)}, 80%, 70%)`;
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${stroke}" stroke-width="1" />`;
+    })
+    .join('');
+
+  const svg = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
+  <rect width="100%" height="100%" fill="${bg}" rx="6" ry="6" />
+  ${noise}
+  <text x="50%" y="55%" text-anchor="middle" dominant-baseline="middle"
+    font-family="Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="6" fill="${color}">${escapeXml(code)}</text>
+</svg>`;
+
+  res.setHeader('Content-Type', 'image/svg+xml; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  return res.status(200).send(svg);
+};
+
 // 生成JWT
 const generateToken = (user) => {
   return jwt.sign({ userId: user.id, username: user.username }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
