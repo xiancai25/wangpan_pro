@@ -3,15 +3,8 @@
     <div class="main-header">
       <div class="actions">
         <div class="search">
-          <el-input
-            v-model="filenameFuzzy"
-            size="small"
-            clearable
-            placeholder="搜索我的文件"
-            input-style="height: 32px"
-            @keyup.enter="searchFile"
-            @clear="searchFile"
-          >
+          <el-input v-model="filenameFuzzy" size="small" clearable placeholder="搜索我的文件" input-style="height: 32px"
+            @keyup.enter="searchFile" @clear="searchFile">
             <template #suffix>
               <span class="text" @click="searchFile">搜索</span>
             </template>
@@ -31,14 +24,8 @@
         </div>
       </div>
       <div class="file-list">
-        <BasicTable
-          ref="dataTableRef"
-          :columns="canEditColumns"
-          :row-key="(row) => row.id"
-          :request="loadDataTable"
-          :loading="true"
-          @select-change="handleTableRowSelect"
-        >
+        <BasicTable ref="dataTableRef" :columns="canEditColumns" :row-key="(row) => row.id" :request="loadDataTable"
+          :loading="true" @select-change="handleTableRowSelect">
           <template #filename="{ index, row }">
             <div class="file-item">
               <template v-if="(row.fileType == 3 || row.fileType == 1) && row.status == 2">
@@ -56,13 +43,7 @@
             </div>
           </template>
           <template #RowAction="{ index, row }">
-            <FileAction
-              mode="row"
-              :value="row"
-              field="updateTime"
-              :key="row.showEdit"
-              :actions="actions"
-            />
+            <FileAction mode="row" :value="row" field="updateTime" :key="row.showEdit" :actions="actions" />
           </template>
           <template #fileSize="{ index, row }">
             <div class="file-size">
@@ -108,7 +89,7 @@ import { reactive, ref } from 'vue'
 import { size2Str } from '@/utils'
 import { ElMessage } from 'element-plus'
 import Navigation from '@/components/Navigation.vue'
-import { loadDataList, createDownloadUrl } from '@/api/file'
+import { loadDataList } from '@/api/file'
 import Preview from '@/components/preview/Preview.vue'
 import { FileAction, DeleteFile } from '@/components/FileAction'
 import { createActions } from './actions'
@@ -224,30 +205,33 @@ const openFile = (row) => {
 // 下载链接
 const handleDownloadFile = async (data) => {
   if (isArray(data)) return
-  const url = fileUrlMap[1].createDownloadUrl + '/' + data.userId + '/' + data.id
-  const res = await createDownloadUrl(url)
-  if (!res) return
-  window.location.href = fileUrlMap[1].downloadUrl + '/' + res.code
+  window.open(fileUrlMap[1].downloadUrl + '/' + data.id, '_blank')
 }
 
 defineExpose({ reloadTable })
 </script>
 <style lang="scss" scoped>
 @import '@/assets/filelist.scss';
+
 .main {
   padding-top: 20px;
 }
+
 .main-header {
   height: 40px;
   padding: 4px 24px;
+
   .actions {
     display: flex;
+
     .el-icon {
       margin-right: 6px;
     }
+
     .search {
       width: 270px;
       margin-right: 16px;
+
       :deep(.el-input__wrapper) {
         border-radius: 18px;
         padding: 1px 15px;
@@ -258,9 +242,11 @@ defineExpose({ reloadTable })
       }
     }
   }
+
   .toolbar {
     display: flex;
     align-items: center;
+
     .toolbar-action {
       width: 100%;
 
@@ -298,6 +284,7 @@ defineExpose({ reloadTable })
 
 .main-body {
   height: calc(100% - 40px);
+
   .nav {
     width: 100%;
     padding: 0 0 0 24px;
@@ -317,10 +304,12 @@ defineExpose({ reloadTable })
       }
     }
   }
+
   .file-list {
     padding-left: 8px;
     height: calc(100% - 40px);
   }
+
   .table-empty {
     height: 100%;
     display: flex;

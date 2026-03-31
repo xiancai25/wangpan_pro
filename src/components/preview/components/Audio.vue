@@ -8,72 +8,39 @@
         </div>
       </div>
       <div class="audio-player">
-        <audio
-          ref="audio"
-          @play="playFunc"
-          @pause="pauseFunc"
-          @timeupdate="timeupdateFunc"
-          @canplay="canplayFunc"
-          @error="errorFunc"
-          :src="audioSrc"
-        ></audio>
+        <audio ref="audio" @play="playFunc" @pause="pauseFunc" @timeupdate="timeupdateFunc" @canplay="canplayFunc"
+          @error="errorFunc" :src="audioSrc"></audio>
         <div class="audioControl" style="height: 68px">
           <div @mousedown="isDraging = true" @mouseup="isDraging = false" class="progress-bar">
             <span class="time"> {{ formatCurrentTime }} </span>
-            <el-slider
-              v-model="playProcess"
-              class="progress"
-              style="height: 14px"
-              @change="setProcessFunc"
-              :format-tooltip="formatTooltip"
-            ></el-slider>
+            <el-slider v-model="playProcess" class="progress" style="height: 14px" @change="setProcessFunc"
+              :format-tooltip="formatTooltip"></el-slider>
             <span class="time">{{ formatDuration }}</span>
           </div>
           <div class="action-bar">
             <div class="action left">
               <span class="audioSpan">
-                <button
-                  :class="['button', isPlaying ? 'paused' : 'playing']"
-                  @click="clickFunc(isPlaying ? 'pause' : 'play')"
-                ></button>
+                <button :class="['button', isPlaying ? 'paused' : 'playing']"
+                  @click="clickFunc(isPlaying ? 'pause' : 'play')"></button>
               </span>
               <div class="volume">
                 <span class="icon-btn" @click="clickFunc('mute')">
                   <i v-if="playVolume == 0" class="iconfont icon-volume-off" aria-hidden="true"></i>
-                  <i
-                    v-else-if="playVolume <= 50"
-                    class="iconfont icon-volume"
-                    aria-hidden="true"
-                  ></i>
-                  <i
-                    v-else="playVolume > 50"
-                    class="iconfont icon-volume-high"
-                    aria-hidden="true"
-                  ></i>
+                  <i v-else-if="playVolume <= 50" class="iconfont icon-volume" aria-hidden="true"></i>
+                  <i v-else="playVolume > 50" class="iconfont icon-volume-high" aria-hidden="true"></i>
                 </span>
-                <el-slider
-                  v-model="playVolume"
-                  class="progress"
-                  :format-tooltip="formatTooltipVol"
-                  @input="setVolumeFunc"
-                ></el-slider>
+                <el-slider v-model="playVolume" class="progress" :format-tooltip="formatTooltipVol"
+                  @input="setVolumeFunc"></el-slider>
               </div>
             </div>
             <div class="action right">
               <div class="speed">
                 <el-dropdown trigger="click" @command="itemSelected">
-                  <span class="icon-btn"
-                    ><i class="iconfont icon-speed" aria-hidden="true"></i
-                  ></span>
+                  <span class="icon-btn"><i class="iconfont icon-speed" aria-hidden="true"></i></span>
                   <template #dropdown>
                     <el-dropdown-menu>
-                      <el-dropdown-item
-                        v-for="(item, index) in speedOption"
-                        :key="index"
-                        :command="item.value"
-                        :class="{ selected: playSpeed == item.value }"
-                        >{{ item.label }}</el-dropdown-item
-                      >
+                      <el-dropdown-item v-for="(item, index) in speedOption" :key="index" :command="item.value"
+                        :class="{ selected: playSpeed == item.value }">{{ item.label }}</el-dropdown-item>
                     </el-dropdown-menu>
                   </template>
                 </el-dropdown>
@@ -95,8 +62,6 @@ import { computed, onMounted, ref } from 'vue'
 import { isNumber } from '@/utils/is'
 import Icon from '@/components/Icon.vue'
 import { WindowsOutlined } from '@vicons/antd'
-import { useGlobalSetting } from '@/hooks/setting'
-const globalSetting = useGlobalSetting()
 const props = defineProps({
   url: {
     type: String
@@ -162,7 +127,7 @@ function itemSelected(speed) {
 function downloadAudioFile() {
   if (!props.url) return
   const xhr = new XMLHttpRequest()
-  xhr.open('GET', `${globalSetting.urlPrefix}/${props.url}`)
+  xhr.open('GET', props.url)
   xhr.responseType = 'blob'
   xhr.onload = function (e) {
     if (this.status == 200) {
@@ -256,6 +221,7 @@ onMounted(() => {
   background-color: #ecf5ff;
   color: #409eff;
 }
+
 .audio-previewer {
   padding: 80px 140px;
   width: 100%;
@@ -263,9 +229,11 @@ onMounted(() => {
   -webkit-transition: padding 0.66s cubic-bezier(0.66, 0, 0.01, 1);
   -o-transition: padding 0.66s cubic-bezier(0.66, 0, 0.01, 1);
   transition: padding 0.66s cubic-bezier(0.66, 0, 0.01, 1);
+
   .audio-visualizer {
     position: relative;
     margin-bottom: 100px;
+
     .cover,
     .cover-blur {
       position: absolute;
@@ -277,6 +245,7 @@ onMounted(() => {
       background-size: cover;
       border-radius: 5px;
     }
+
     .cover {
       top: 50%;
       -webkit-box-shadow: 0 0 1px 1px rgba(0, 0, 0, 0.05), 0 2px 8px rgba(28, 28, 32, 0.06),
@@ -284,6 +253,7 @@ onMounted(() => {
       box-shadow: 0 0 1px 1px rgba(0, 0, 0, 0.05), 0 2px 8px rgba(28, 28, 32, 0.06),
         0 16px 48px rgba(28, 28, 32, 0.2);
     }
+
     .cover-blur {
       top: calc(50% + 20px);
       -webkit-filter: blur(60px);
@@ -291,6 +261,7 @@ onMounted(() => {
       opacity: 0.4;
     }
   }
+
   .audio-previewer-container {
     position: relative;
     display: -ms-flexbox;
@@ -303,6 +274,7 @@ onMounted(() => {
     align-items: center;
     width: 100%;
     height: 100%;
+
     .audio-player {
       position: absolute;
       height: 68px;
@@ -317,16 +289,19 @@ onMounted(() => {
       -webkit-transform: translate(-50%);
       transform: translate(-50%);
       bottom: -40px;
+
       .audioControl {
         overflow: hidden;
         border-radius: 10px 10px 14px 14px;
         -webkit-box-shadow: 0 0 1px 1px rgba(28, 28, 32, 0.05), 0 8px 24px rgba(28, 28, 32, 0.12);
         box-shadow: 0 0 1px 1px rgba(28, 28, 32, 0.05), 0 8px 24px rgba(28, 28, 32, 0.12);
         background-color: rgb(49, 49, 54);
+
         .progress-bar {
           display: flex;
           align-items: center;
           padding: 8px 12px;
+
           .time {
             font-size: 10px;
             line-height: 1.6;
@@ -334,22 +309,26 @@ onMounted(() => {
             -ms-flex-negative: 0;
             flex-shrink: 0;
           }
+
           .progress {
             flex-grow: 1;
             margin-left: 12px;
             margin-right: 12px;
           }
         }
+
         .action-bar {
           display: flex;
           align-items: center;
           justify-content: space-between;
           height: 36px;
           padding: 2px 8px 6px 6px;
+
           .action {
             display: flex;
             align-items: center;
             justify-content: space-between;
+
             .audioSpan {
               height: 28px;
               width: 28px;
@@ -357,18 +336,22 @@ onMounted(() => {
               align-items: center;
               justify-content: center;
             }
+
             .icon-btn {
               margin-right: 6px;
               cursor: pointer;
+
               .iconfont {
                 color: #fff;
                 font-size: 20px;
               }
             }
           }
+
           .volume {
             display: flex;
             align-items: center;
+
             .progress {
               margin-top: 1px;
               height: 14px;
@@ -384,19 +367,23 @@ onMounted(() => {
 // 自定义滑块样式
 :deep(.el-slider__runway) {
   height: 4px;
+
   .el-slider__bar {
     height: 4px;
   }
 }
+
 :deep(.el-slider__button-wrapper) {
   height: 20px;
   width: 20px;
   top: -10px;
+
   .el-slider__button {
     width: 12px;
     height: 12px;
   }
 }
+
 .button {
   border: 0;
   background: transparent;

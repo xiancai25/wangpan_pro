@@ -64,7 +64,7 @@ export function updateUserAvatar(formData) {
     {
       url: '/updateUserAvatar',
       method: 'post',
-      params: formData,
+      data: formData,
       headers: { 'Content-Type': ContentTypeEnum.FORM_DATA }
     },
     {

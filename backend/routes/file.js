@@ -69,6 +69,8 @@ router.get('/loadAllFolder', fileController.loadAllFolder);
 router.put('/changeFileFolder', fileController.changeFileFolder);
 router.delete('/delFile/:id', fileController.delFile);
 router.get('/checkUploadedChunks', fileController.checkUploadedChunks);
+router.get('/getFile/:fileId', fileController.getFile);
+router.get('/getFile/:userId/:fileId', fileController.getFile);
 router.get('/download/:fileId', fileController.downloadFile);
 
 module.exports = router;

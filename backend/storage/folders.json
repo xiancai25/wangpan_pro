@@ -4,39 +4,23 @@
     "name": "根目录",
     "parentId": "0",
     "userId": "user_1",
-    "createTime": "2026-03-12T12:01:34.410Z",
-    "updateTime": "2026-03-12T12:01:34.411Z"
-  },
-  {
-    "id": "folder_1",
-    "name": "文档",
-    "parentId": "folder_0",
-    "userId": "user_1",
-    "createTime": "2026-03-12T12:01:34.411Z",
-    "updateTime": "2026-03-12T12:01:34.411Z"
-  },
-  {
-    "id": "folder_2",
-    "name": "图片",
-    "parentId": "folder_0",
-    "userId": "user_1",
-    "createTime": "2026-03-12T12:01:34.411Z",
-    "updateTime": "2026-03-12T12:01:34.411Z"
+    "createTime": "2026-03-31T12:17:22.563Z",
+    "updateTime": "2026-03-31T12:17:22.565Z"
   },
   {
     "id": "folder_3",
     "name": "视频",
     "parentId": "folder_0",
     "userId": "user_1",
-    "createTime": "2026-03-12T12:01:34.411Z",
-    "updateTime": "2026-03-12T12:01:34.411Z"
+    "createTime": "2026-03-31T12:17:22.565Z",
+    "updateTime": "2026-03-31T12:17:22.565Z"
   },
   {
     "id": "folder_4",
     "name": "音乐",
     "parentId": "folder_0",
     "userId": "user_1",
-    "createTime": "2026-03-12T12:01:34.411Z",
-    "updateTime": "2026-03-12T12:01:34.411Z"
+    "createTime": "2026-03-31T12:17:22.565Z",
+    "updateTime": "2026-03-31T12:17:22.565Z"
   }
 ]

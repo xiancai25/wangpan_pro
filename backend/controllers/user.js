@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
+const fs = require('fs');
+const path = require('path');
 
 // 模拟用户数据库
 const users = new Map();
@@ -22,6 +24,23 @@ const mockUser = {
   spaceUsed: 1073741824  // 1GB
 };
 users.set(mockUser.username, mockUser);
+
+const avatarsDir = path.join(__dirname, '..', 'uploads', 'avatars');
+if (!fs.existsSync(avatarsDir)) {
+  fs.mkdirSync(avatarsDir, { recursive: true });
+}
+
+const findUserById = (userId) => {
+  for (const user of users.values()) {
+    if (user.id === userId) return user;
+  }
+  return null;
+};
+
+const onePixelPng = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO8G9H8AAAAASUVORK5CYII=',
+  'base64'
+);
 
 // 生成JWT
 const generateToken = (user) => {
@@ -164,16 +183,8 @@ exports.resetPwd = (req, res) => {
 
 // 修改头像
 exports.updateUserAvatar = (req, res) => {
-  const { userId, avatar } = req.body;
-  
-  // 查找用户
-  let user = null;
-  for (let [key, value] of users.entries()) {
-    if (value.id === userId) {
-      user = value;
-      break;
-    }
-  }
+  const { userId } = req.body;
+  const user = findUserById(userId);
   
   if (!user) {
     return res.json({
@@ -181,9 +192,21 @@ exports.updateUserAvatar = (req, res) => {
       msg: '用户不存在'
     });
   }
+
+  if (!req.file) {
+    return res.json({
+      code: 5000,
+      msg: '请上传头像文件'
+    });
+  }
+
+  const ext = path.extname(req.file.originalname || '').toLowerCase() || '.png';
+  const avatarPath = path.join(avatarsDir, `${user.id}${ext}`);
+  fs.writeFileSync(avatarPath, req.file.buffer);
   
   // 更新头像
-  user.avatar = avatar;
+  user.avatar = '';
+  user.avatarFile = avatarPath;
   users.set(user.username, user);
   
   res.json({
@@ -193,6 +216,29 @@ exports.updateUserAvatar = (req, res) => {
     },
     msg: '头像修改成功'
   });
+};
+
+// 获取头像
+exports.getAvatar = (req, res) => {
+  const { userId } = req.params;
+  const user = findUserById(userId);
+
+  if (!user || !user.avatarFile || !fs.existsSync(user.avatarFile)) {
+    res.setHeader('Content-Type', 'image/png');
+    return res.status(200).send(onePixelPng);
+  }
+
+  const ext = path.extname(user.avatarFile).toLowerCase();
+  const mimeMap = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.gif': 'image/gif',
+    '.bmp': 'image/bmp',
+    '.webp': 'image/webp'
+  };
+  res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
+  fs.createReadStream(user.avatarFile).pipe(res);
 };
 
 // 修改密码

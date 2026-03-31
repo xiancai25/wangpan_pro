@@ -206,6 +206,7 @@ const transform = {
     }
     const params = config.params || {}
     const data = config.data || false
+    const isFormData = typeof FormData !== 'undefined' && data instanceof FormData
     if (config.method?.toUpperCase() === RequestEnum.GET) {
       if (!isString(params)) {
         // 给 get 请求加上时间戳参数，避免从缓存中拿数据。
@@ -217,6 +218,11 @@ const transform = {
       }
     } else {
       if (!isString(params)) {
+        if (isFormData) {
+          config.data = data
+          config.params = undefined
+          return config
+        }
         formatDate && formatRequestDate(params)
         if (Reflect.has(config, 'data') && config.data && Object.keys(config.data).length > 0) {
           config.data = data

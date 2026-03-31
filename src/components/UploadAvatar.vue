@@ -1,12 +1,6 @@
 <template>
-  <Dialog
-    :show="dialogConfig.show"
-    :title="dialogConfig.title"
-    :buttons="dialogConfig.buttons"
-    width="500px"
-    :showCancel="false"
-    @close="dialogConfig.show = false"
-  >
+  <Dialog :show="dialogConfig.show" :title="dialogConfig.title" :buttons="dialogConfig.buttons" width="500px"
+    :showCancel="false" @close="dialogConfig.show = false">
     <el-form ref="formDataRef" :model="formData" label-width="80px">
       <el-form-item label="昵称">
         {{ formData.nickname }}
@@ -60,6 +54,7 @@ const submitForm = async () => {
   }
   const params = new FormData()
   params.append('avatar', formData.value.avatar)
+  params.append('userId', formData.value.id)
   await updateUserAvatar(params)
   dialogConfig.show = false
   emit('upload-success')

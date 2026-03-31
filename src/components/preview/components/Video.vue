@@ -27,13 +27,14 @@ const player = ref()
 const isReady = ref(false)
 
 const initPlayer = () => {
+  const isHls = /\.m3u8(\?|$)/i.test(props.url || '')
   db.value = new DPlayer({
     element: player.value,
     theme: '#FADFA3',
     autoplay: true,
     video: {
       url: props.url,
-      type: 'customHls',
+      type: isHls ? 'customHls' : 'auto',
       customType: {
         customHls: function (video, player) {
           const hls = new HLS()
@@ -54,7 +55,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
-  db.value.destroy()
+  db.value && db.value.destroy()
 })
 </script>
 <style lang="scss" scoped>
@@ -66,6 +67,7 @@ onUnmounted(() => {
   -webkit-transition: padding 0.66s cubic-bezier(0.66, 0, 0.01, 1);
   -o-transition: padding 0.66s cubic-bezier(0.66, 0, 0.01, 1);
   transition: padding 0.66s cubic-bezier(0.66, 0, 0.01, 1);
+
   .video-previewer-container {
     display: flex;
     align-items: center;

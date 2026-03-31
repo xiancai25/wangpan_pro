@@ -6,17 +6,68 @@ const WebSocket = require('ws');
 const fileStorage = require('../utils/fileStorage');
 const chunkUpload = require('../utils/chunkUpload');
 const metadataStore = require('../utils/fileMetadataStore');
+const recycleStore = require('../utils/recycleStore');
+
+const ROOT_FOLDER_ID = 'folder_0';
+
+function normalizeFolderId(folderId) {
+  if (folderId === undefined || folderId === null || folderId === '' || folderId === '0' || folderId === 0) {
+    return ROOT_FOLDER_ID;
+  }
+  return String(folderId);
+}
+
+function getFileTypeCode(file) {
+  if (typeof file.fileType === 'number') return file.fileType;
+
+  const ext = path.extname(file.name || '').toLowerCase();
+  if (['.jpg', '.jpeg', '.png', '.gif', '.webp'].includes(ext)) return 3;
+  if (['.mp4', '.webm', '.mov'].includes(ext)) return 1;
+  if (['.mp3', '.wav', '.flac'].includes(ext)) return 2;
+  if (['.pdf'].includes(ext)) return 4;
+  if (['.doc', '.docx'].includes(ext)) return 5;
+  if (['.xls', '.xlsx'].includes(ext)) return 6;
+  if (['.txt', '.md'].includes(ext)) return 7;
+  if (['.js', '.ts', '.json', '.vue', '.html', '.css', '.scss', '.py', '.java', '.go', '.c', '.cpp'].includes(ext)) return 8;
+  if (['.zip', '.rar', '.7z'].includes(ext)) return 9;
+
+  const typeMap = {
+    video: 1,
+    music: 2,
+    image: 3,
+    code: 8,
+    zip: 9,
+    other: 10
+  };
+
+  if (file.type && typeMap[file.type] !== undefined) {
+    return typeMap[file.type];
+  }
+
+  return 10;
+}
+
+function getFileCategoryCode(fileTypeCode) {
+  if (fileTypeCode === 1) return 1;
+  if (fileTypeCode === 2) return 2;
+  if (fileTypeCode === 3) return 3;
+  if ([4, 5, 6].includes(fileTypeCode)) return 4;
+  return 5;
+}
 
 // 初始化默认数据
 metadataStore.initializeDefaultData();
 
 // 获取文件列表
 exports.loadDataList = (req, res) => {
-  const { page = 1, pageSize = 20, category, filePid = 'folder_0' } = req.query;
-  const parentId = filePid;
-  
+  const { page = 1, pageSize = 20, category, filePid = ROOT_FOLDER_ID } = req.query;
+  const parentId = normalizeFolderId(filePid);
+
+  // 根目录兼容历史数据：部分数据 parentId 为 0，部分为 folder_0
+  const parentIds = parentId === ROOT_FOLDER_ID ? [ROOT_FOLDER_ID, '0'] : [parentId];
+
   // 获取文件
-  const allFiles = metadataStore.getFilesByParent(parentId);
+  const allFiles = metadataStore.files.filter(file => parentIds.includes(String(file.parentId)));
   let filteredFiles = [];
   
   // 过滤文件
@@ -57,14 +108,53 @@ exports.loadDataList = (req, res) => {
   const end = start + parseInt(pageSize);
   const paginatedFiles = filteredFiles.slice(start, end);
   
-  // 获取当前目录下的文件夹
-  const currentFolders = metadataStore.getFoldersByParent(parentId);
+  // 获取当前目录下的文件夹（根目录统一读取 folder_0 下的子目录）
+  const folderParentId = parentId === ROOT_FOLDER_ID ? ROOT_FOLDER_ID : parentId;
+  const currentFolders = metadataStore.getFoldersByParent(folderParentId);
+
+  const mappedFolders = currentFolders.map(folder => ({
+    id: folder.id,
+    filename: folder.name,
+    folderType: 1,
+    fileType: 0,
+    filePid: folder.parentId,
+    fileSize: 0,
+    status: 2,
+    updateTime: folder.updateTime,
+    userId: folder.userId || 'user_1',
+    nickname: '系统用户'
+  }));
+
+  const mappedFiles = paginatedFiles.map(file => {
+    const fileTypeCode = getFileTypeCode(file);
+    return ({
+    id: file.id,
+    filename: file.name,
+    folderType: 0,
+    fileType: fileTypeCode,
+    fileCategory: getFileCategoryCode(fileTypeCode),
+    filePid: file.parentId,
+    fileSize: file.size || 0,
+    status: 2,
+    updateTime: file.updateTime,
+    userId: file.userId || 'user_1',
+    nickname: '系统用户',
+    fileCover: '',
+    url: file.url
+  });
+  });
+
+  const listData = [...mappedFolders, ...mappedFiles];
+  const totalItems = filteredFiles.length + currentFolders.length;
+  const pages = Math.max(1, Math.ceil(totalItems / parseInt(pageSize)));
   
   res.json({
     code: 2000,
     data: {
-      list: [...currentFolders, ...paginatedFiles],
-      total: filteredFiles.length + currentFolders.length,
+      list: listData,
+      records: listData,
+      total: totalItems,
+      pages,
       page: parseInt(page),
       pageSize: parseInt(pageSize)
     },
@@ -112,7 +202,7 @@ exports.uploadFile = async (req, res) => {
         name: filename || 'unknown_file',
         size: fileInfo.size,
         type: fileType,
-        parentId: filePid || 'folder_0',
+        parentId: normalizeFolderId(filePid),
         userId: 'user_1',
         createTime: new Date().toISOString(),
         updateTime: new Date().toISOString(),
@@ -322,37 +412,50 @@ exports.changeFileFolder = (req, res) => {
 // 删除文件/文件夹
 exports.delFile = (req, res) => {
   const { id } = req.params;
-  
-  // 检查是文件还是文件夹
-  const file = metadataStore.getFile(id);
-  const folder = metadataStore.getFolder(id);
-  
-  if (file) {
-    // 删除物理文件
-    const ext = path.extname(file.name);
-    const filePath = path.join(__dirname, '..', 'uploads', 'files', `${id}${ext}`);
-    fileStorage.deleteFile(filePath);
-    
-    // 删除文件记录
-    metadataStore.deleteFile(id);
-  } else if (folder) {
-    // 对于文件夹，删除其下所有文件
-    const filesInFolder = metadataStore.getFilesByParent(id);
-    filesInFolder.forEach(file => {
-      const ext = path.extname(file.name);
-      const filePath = path.join(__dirname, '..', 'uploads', 'files', `${file.id}${ext}`);
-      fileStorage.deleteFile(filePath);
+  const ids = recycleStore.toArray(id);
+
+  ids.forEach((itemId) => {
+    const file = metadataStore.getFile(itemId);
+    const folder = metadataStore.getFolder(itemId);
+
+    if (file) {
+      recycleStore.add({
+        id: `recycle_${Date.now()}_${file.id}`,
+        fileId: file.id,
+        filename: file.name,
+        fileType: getFileTypeCode(file),
+        fileSize: file.size || 0,
+        folderType: 0,
+        filePid: normalizeFolderId(file.parentId),
+        userId: file.userId || 'user_1',
+        createTime: new Date().toISOString(),
+        originCreateTime: file.createTime,
+        rawType: file.type,
+        url: file.url || ''
+      });
+
       metadataStore.deleteFile(file.id);
-    });
-    
-    // 删除文件夹记录
-    metadataStore.deleteFolder(id);
-  } else {
-    return res.json({
-      code: 5000,
-      msg: '文件或文件夹不存在'
-    });
-  }
+      return;
+    }
+
+    if (folder) {
+      recycleStore.add({
+        id: `recycle_${Date.now()}_${folder.id}`,
+        fileId: folder.id,
+        filename: folder.name,
+        fileType: 0,
+        fileSize: 0,
+        folderType: 1,
+        filePid: normalizeFolderId(folder.parentId),
+        userId: folder.userId || 'user_1',
+        createTime: new Date().toISOString(),
+        originCreateTime: folder.createTime,
+        rawType: 'folder'
+      });
+
+      metadataStore.deleteFolder(folder.id);
+    }
+  });
   
   res.json({
     code: 2000,
@@ -413,5 +516,49 @@ exports.downloadFile = (req, res) => {
       code: 5000,
       msg: '文件读取失败'
     });
+  });
+};
+
+// 预览文件（内联打开）
+exports.getFile = (req, res) => {
+  const { fileId } = req.params;
+
+  // 查找文件
+  const file = metadataStore.getFile(fileId);
+  if (!file) {
+    return res.status(404).json({
+      code: 5000,
+      msg: '文件不存在'
+    });
+  }
+
+  // 构建文件路径
+  const ext = path.extname(file.name);
+  const filePath = path.join(__dirname, '..', 'uploads', 'files', `${fileId}${ext}`);
+
+  // 检查文件是否存在
+  if (!fs.existsSync(filePath)) {
+    return res.status(404).json({
+      code: 5000,
+      msg: '文件不存在'
+    });
+  }
+
+  // 预览模式：inline 而非 attachment
+  res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(file.name)}"`);
+  res.setHeader('Content-Type', fileStorage.getFileMimeType(file.name));
+  res.setHeader('Content-Length', file.size);
+
+  const readStream = fs.createReadStream(filePath);
+  readStream.pipe(res);
+
+  readStream.on('error', (error) => {
+    console.error('文件读取错误:', error);
+    if (!res.headersSent) {
+      res.status(500).json({
+        code: 5000,
+        msg: '文件读取失败'
+      });
+    }
   });
 };

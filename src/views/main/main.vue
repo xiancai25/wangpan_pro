@@ -6,34 +6,23 @@
           <div class="toolbar-group">
             <div class="toolbar-group-item" v-show="selectedRow.length == 0">
               <div class="action-main">
-                <el-upload
-                  :show-file-list="false"
-                  :with-credentials="true"
-                  :multiple="true"
-                  :http-request="addFile"
-                  :accept="fileAccept"
-                >
+                <el-upload :show-file-list="false" :with-credentials="true" :multiple="true" :http-request="addFile"
+                  :accept="fileAccept">
                   <el-button type="primary" round style="padding: 8px 24px">
                     <el-icon size="16">
                       <UploadOutlined />
                     </el-icon>
-                    上传</el-button
-                  >
+                    上传</el-button>
                 </el-upload>
               </div>
             </div>
             <div class="toolbar-group-item" v-show="selectedRow.length == 0">
               <div class="action-list">
                 <el-button-group>
-                  <el-button
-                    text
-                    round
-                    type="primary"
-                    bg
-                    @click="newFolder"
-                    v-show="params.category == 'all'"
-                  >
-                    <el-icon size="16"> <FolderAddOutlined /> </el-icon>新建文件夹
+                  <el-button text round type="primary" bg @click="newFolder" v-show="params.category == 'all'">
+                    <el-icon size="16">
+                      <FolderAddOutlined />
+                    </el-icon>新建文件夹
                   </el-button>
                   <!-- <el-button text round bg type="primary" class="need-left-step">
                   <el-icon class="el-icon--right"><FileAddOutlined /></el-icon>新建在线文档
@@ -51,15 +40,8 @@
         </div>
         <div class="toolbar-customize">
           <div class="search">
-            <el-input
-              v-model="filenameFuzzy"
-              size="small"
-              clearable
-              placeholder="搜索我的文件"
-              input-style="height: 32px"
-              @keyup.enter="searchFile"
-              @clear="searchFile"
-            >
+            <el-input v-model="filenameFuzzy" size="small" clearable placeholder="搜索我的文件" input-style="height: 32px"
+              @keyup.enter="searchFile" @clear="searchFile">
               <template #suffix>
                 <span class="text" @click="searchFile">搜索</span>
               </template>
@@ -77,14 +59,8 @@
         </div>
       </div>
       <div class="file-list overflow-visible">
-        <BasicTable
-          ref="dataTableRef"
-          :columns="canEditColumns"
-          :row-key="(row) => row.id"
-          :request="loadDataTable"
-          :loading="true"
-          @select-change="handleTableRowSelect"
-        >
+        <BasicTable ref="dataTableRef" :columns="canEditColumns" :row-key="(row) => row.id" :request="loadDataTable"
+          :loading="true" @select-change="handleTableRowSelect">
           <template #filename="{ index, row }">
             <div class="file-item">
               <template v-if="(row.fileType == 3 || row.fileType == 1) && row.status == 2">
@@ -101,13 +77,8 @@
               </span>
               <!-- 编辑框 -->
               <div class="edit-panel" v-if="row.showEdit" @click.stop="">
-                <el-input
-                  v-model.trim="row.filenameReal"
-                  ref="editNameRef"
-                  size="small"
-                  :maxLength="190"
-                  @keyup.enter="saveNameEdit(index)"
-                >
+                <el-input v-model.trim="row.filenameReal" ref="editNameRef" size="small" :maxLength="190"
+                  @keyup.enter="saveNameEdit(index)">
                   <template #suffix>
                     {{ row.fileSuffix }}
                   </template>
@@ -122,14 +93,8 @@
             </div>
           </template>
           <template #RowAction="{ index, row }">
-            <FileAction
-              mode="row"
-              :value="row"
-              field="updateTime"
-              :key="row.showEdit"
-              :actions="actions"
-              :offset="-130"
-            />
+            <FileAction mode="row" :value="row" field="updateTime" :key="row.showEdit" :actions="actions"
+              :offset="-130" />
           </template>
           <template #fileSize="{ index, row }">
             <div class="file-size">
@@ -149,13 +114,8 @@
                   </div>
                   <div class="empty-bottom">
                     <div class="empty-action">
-                      <el-upload
-                        :show-file-list="false"
-                        :with-credentials="true"
-                        :multiple="true"
-                        :http-request="addFile"
-                        :accept="fileAccept"
-                      >
+                      <el-upload :show-file-list="false" :with-credentials="true" :multiple="true"
+                        :http-request="addFile" :accept="fileAccept">
                         <div class="action-item">
                           <div class="action-item-image">
                             <Icon icon-name="empty_upload" :width="42" />
@@ -200,7 +160,7 @@ import { computed, nextTick, reactive, ref } from 'vue'
 import { size2Str, dateFormat } from '@/utils'
 import { ElMessage } from 'element-plus'
 import Navigation from '@/components/Navigation.vue'
-import { loadDataList, newFolderApi, renameApi, createDownloadUrl } from '@/api/file'
+import { loadDataList, newFolderApi, renameApi } from '@/api/file'
 import CategorySetting from '@/settings/categorySetting'
 import Preview from '@/components/preview/Preview.vue'
 import { FileAction, ShareFile, FolderSelect, DeleteFile } from '@/components/FileAction'
@@ -416,25 +376,26 @@ const saveNameEdit = async (index) => {
 // 下载链接
 const handleDownloadFile = async (data) => {
   if (isArray(data)) return
-  const url = fileUrlMap[0].createDownloadUrl + '/' + data.id
-  const res = await createDownloadUrl(url)
-  if (!res) return
-  window.location.href = fileUrlMap[0].downloadUrl + '/' + res.code
+  window.open(fileUrlMap[0].downloadUrl + '/' + data.id, '_blank')
 }
 
 defineExpose({ reloadTable })
 </script>
 <style lang="scss" scoped>
 @import '@/assets/filelist.scss';
+
 .main {
   padding-top: 20px;
 }
+
 .main-header {
   height: 40px;
   padding: 4px 24px;
+
   .toolbar {
     display: flex;
     align-items: center;
+
     .toolbar-action {
       width: 100%;
 
@@ -491,6 +452,7 @@ defineExpose({ reloadTable })
 
 .main-body {
   height: calc(100% - 40px);
+
   .nav {
     width: 100%;
     padding: 0 0 0 24px;
@@ -510,10 +472,12 @@ defineExpose({ reloadTable })
       }
     }
   }
+
   .file-list {
     padding-left: 8px;
     height: calc(100% - 40px);
   }
+
   .table-empty {
     height: 100%;
     display: flex;
