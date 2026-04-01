@@ -1,12 +1,6 @@
 <template>
-  <Dialog
-    :show="dialogConfig.show"
-    :title="dialogConfig.title"
-    :buttons="dialogConfig.buttons"
-    :show-cancel="true"
-    width="600px"
-    @close="dialogConfig.show = false"
-  >
+  <Dialog :show="dialogConfig.show" :title="dialogConfig.title" :buttons="dialogConfig.buttons" :show-cancel="true"
+    width="600px" @close="dialogConfig.show = false">
     <div class="share-container" v-loading="loading">
       <el-form :model="shareForm" ref="shareFormRef" v-show="showType == 0">
         <el-form-item label="有效期">
@@ -19,28 +13,21 @@
             <el-radio-group v-model="shareForm.codType" @change="clearValidStatus">
               <el-radio label="0">系统随机生成验证码</el-radio>
               <el-radio label="1" style="margin-top: 10px">
-                <el-input
-                  v-model="shareForm.code"
-                  placeholder="请输入4位提取码"
-                  :disabled="shareForm.codType !== '1'"
-                  style="width: 160px"
-                  @change="validateCode"
-                />
+                <el-input v-model="shareForm.code" placeholder="请输入4位提取码" :disabled="shareForm.codType !== '1'"
+                  style="width: 160px" @change="validateCode" />
                 <span :class="['tips', tips.type]">{{ tips.msg }}</span>
               </el-radio>
             </el-radio-group>
             <div>
-              <el-checkbox
-                v-model="shareForm.withCode"
-                label="分享链接自动填充提取码"
-                size="large"
-              />
+              <el-checkbox v-model="shareForm.withCode" label="分享链接自动填充提取码" size="large" />
               <el-tooltip effect="dark" content="" placement="right">
                 <template #content>
                   开启后分享链接会带上提取码，<br />
                   用户点击链接可自动填充提取码
                 </template>
-                <el-icon style="margin-left: 6px"><ExclamationCircleOutlined /></el-icon>
+                <el-icon style="margin-left: 6px">
+                  <ExclamationCircleOutlined />
+                </el-icon>
               </el-tooltip>
             </div>
           </div>
@@ -48,16 +35,18 @@
       </el-form>
       <div class="share-success" v-show="showType == 1">
         <div class="msg">
-          <el-icon size="16"><CheckCircleFilled /> </el-icon>
+          <el-icon size="16">
+            <CheckCircleFilled />
+          </el-icon>
           <span class="text">成功创建分享链接，访问者无需提取码可直接查看分享文件</span>
         </div>
         <div class="link">
-          <el-input :value="shareUrl + resultInfo.id" readonly />
+          <el-input :value="shareUrl + (resultInfo.shareId || resultInfo.id)" readonly />
           <div class="mask"></div>
         </div>
         <div class="link-code">
           <span class="label">提取码</span>
-          <div class="inline"><el-input :value="resultInfo.code" readonly /></div>
+          <div class="inline"><el-input :value="resultInfo.code || '无'" readonly /></div>
         </div>
         <div class="tip">
           链接<span>{{ validOption[shareForm.validType].value }}</span>
@@ -99,7 +88,7 @@ const tips = reactive({
   type: 'info',
   msg: '仅支持数字及英文字母'
 })
-const shareUrl = ref(document.location.origin + '/share/')
+const shareUrl = ref(document.location.origin + '/#/share-link/')
 const resultInfo = reactive({})
 const shareForm = reactive({
   validType: '1',
@@ -166,7 +155,7 @@ const createShareLink = async () => {
   const param = {
     fileId: currentFile.value.id,
     validType: shareForm.validType,
-    code: shareForm.code
+    code: shareForm.codType === '1' ? shareForm.code : ''
   }
   try {
     const res = await shareFileApi(param)
@@ -182,9 +171,15 @@ const createShareLink = async () => {
 }
 
 const copy2Clipboard = async () => {
-  // 链接: https://pan.baidu.com/s/1OtdlYyBNGL0NPpIiLgyG3A 提取码: 93vd
-  await toClipboard(`链接: ${shareUrl.value}${resultInfo.id} 提取码: ${resultInfo.code}`)
-  ElMessage.success('复制成功')
+  const shareId = resultInfo.shareId || resultInfo.id
+  const code = resultInfo.code || ''
+  const link = `${shareUrl.value}${shareId}${code ? `?code=${code}` : ''}`
+  try {
+    await toClipboard(link)
+    ElMessage.success('复制成功')
+  } catch (error) {
+    ElMessage.error('复制失败，请手动复制链接')
+  }
 }
 
 defineExpose({ show })
@@ -195,26 +190,32 @@ defineExpose({ show })
     margin-left: 8px;
     font-size: 14px;
     font-weight: 500;
+
     &.info {
       color: #818999;
     }
+
     &.error {
       color: #ff436a;
     }
   }
+
   .share-success {
     .msg {
       color: #06a7ff;
       font-size: 16px;
+
       .text {
         font-size: 12px;
         margin-left: 4px;
       }
     }
+
     .link {
       margin-top: 19px;
       width: 295px;
       position: relative;
+
       .mask {
         position: absolute;
         bottom: 1px;
@@ -225,22 +226,27 @@ defineExpose({ show })
         background: linear-gradient(90deg, rgba(245, 246, 250, 0.0001) -5.23%, #fff 82.68%);
       }
     }
+
     .link-code {
       margin-top: 16px;
+
       .label {
         font-size: 12px;
       }
+
       .inline {
         display: inline-block;
         margin-left: 8px;
         width: 94px;
       }
     }
+
     .tip {
       margin-top: 16px;
       font-size: 12px;
       color: #4f526c;
       line-height: 17px;
+
       span {
         color: #06a7ff;
         vertical-align: baseline;

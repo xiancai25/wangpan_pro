@@ -75,3 +75,16 @@ exports.delFile = (req, res) => {
     msg: '删除成功'
   });
 };
+
+// 清空回收站
+exports.clearRecycle = (req, res) => {
+  const allIds = recycleStore.list().map((item) => item.id);
+  if (allIds.length > 0) {
+    recycleStore.remove(allIds);
+  }
+
+  res.json({
+    code: 2000,
+    msg: '清空成功'
+  });
+};

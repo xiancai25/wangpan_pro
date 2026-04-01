@@ -4,9 +4,10 @@ import { createRouterGuards } from './router-guards'
 import settingroutes from './modules/settings'
 import homeroutes from './modules/home'
 import shareroutes from './modules/share'
+import airoutes from './modules/ai'
 // const modules = import.meta.globEager('./modules/**/*.js')
 
-const routeModuleList = [...settingroutes,...homeroutes,...shareroutes]
+const routeModuleList = [...settingroutes, ...homeroutes, ...shareroutes, ...airoutes]
 
 // Object.keys(modules).forEach((key) => {
 //   const mod = modules[key].default || {}
@@ -40,9 +41,19 @@ export const LoginRoute = {
   }
 }
 
+export const PublicShareRoute = {
+  path: '/share-link/:shareId',
+  name: 'PublicShare',
+  component: () => import('@/views/share/public.vue'),
+  meta: {
+    title: '分享访问',
+    ignoreAuth: true
+  }
+}
+
 export const menuRoute = [...routeModuleList]
 
-export const constantRouter = [LoginRoute, RootRoute, ...routeModuleList]
+export const constantRouter = [LoginRoute, PublicShareRoute, RootRoute, ...routeModuleList]
 
 const router = createRouter({
   history: createWebHashHistory(''),

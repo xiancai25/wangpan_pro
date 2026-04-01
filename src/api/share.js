@@ -42,3 +42,17 @@ export function cancelShareApi(ids) {
     }
   )
 }
+
+/**
+ * @description: 获取公开分享信息
+ */
+export function getPublicShareApi(shareId, code) {
+  return http.request({
+    url: `${prefix}/public/${shareId}`,
+    method: 'GET',
+    params: code ? { code } : undefined,
+    requestOptions: {
+      withToken: false
+    }
+  })
+}

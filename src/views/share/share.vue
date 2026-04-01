@@ -17,14 +17,8 @@
           <span class="count">已加载{{ tableDataNum }}个</span>
         </div>
         <div class="file-list">
-          <BasicTable
-            ref="shareTableRef"
-            :columns="columns"
-            :row-key="(row) => row.id"
-            :request="loadDataTable"
-            @select-change="handleTableRowSelect"
-            @fetch-success="fetchSuccess"
-          >
+          <BasicTable ref="shareTableRef" :columns="columns" :row-key="(row) => row.id" :request="loadDataTable"
+            @select-change="handleTableRowSelect" @fetch-success="fetchSuccess">
             <template #filename="{ index, row }">
               <div class="file-item">
                 <template v-if="(row.fileType == 3 || row.fileType == 1) && row.status == 2">
@@ -58,19 +52,11 @@
       </div>
     </div>
   </div>
-  <Dialog
-    :show="dialogConfig.show"
-    :title="dialogConfig.title"
-    :buttons="dialogConfig.buttons"
-    :show-cancel="true"
-    width="400px"
-    @close="dialogConfig.show = false"
-  >
+  <Dialog :show="dialogConfig.show" :title="dialogConfig.title" :buttons="dialogConfig.buttons" :show-cancel="true"
+    width="400px" @close="dialogConfig.show = false">
     <div class="delete-info">
       <div class="info">
-        <span class="text"
-          >取消分享后，该条分享记录将被删除，好友将无法再访问此分享链接。 您确认要取消分享吗？</span
-        >
+        <span class="text">取消分享后，该条分享记录将被删除，好友将无法再访问此分享链接。 您确认要取消分享吗？</span>
       </div>
     </div>
   </Dialog>
@@ -92,7 +78,7 @@ import useClipboard from 'vue-clipboard3'
 import Dialog from '@/components/Dialog.vue'
 import { ElMessage } from 'element-plus'
 import { isArray } from '@/utils/is'
-import { loadShareList } from '@/api/share'
+import { loadShareList, cancelShareApi } from '@/api/share'
 
 const emit = defineEmits(['addFile'])
 const shareTableRef = ref()
@@ -100,7 +86,7 @@ const selectFiles = ref([])
 const shareIds = ref([])
 const tableDataNum = ref(0)
 const { toClipboard } = useClipboard()
-const shareUrl = ref(document.location.origin + '/share/')
+const shareUrl = ref(document.location.origin + '/#/share-link/')
 
 const actions = [
   {
@@ -166,32 +152,54 @@ const cancelShare = (data) => {
   dialogConfig.show = true
 }
 
-const deleteShare = () => {
-  ElMessage.success('取消外链分享成功')
-  reloadTable()
-  dialogConfig.show = false
+const deleteShare = async () => {
+  if (!shareIds.value) {
+    ElMessage.warning('未选择需要取消分享的记录')
+    dialogConfig.show = false
+    return
+  }
+
+  try {
+    await cancelShareApi(shareIds.value)
+    ElMessage.success('取消外链分享成功')
+    shareIds.value = ''
+    selectFiles.value = []
+    reloadTable()
+  } catch (error) {
+    ElMessage.error(error?.message || '取消分享失败')
+  } finally {
+    dialogConfig.show = false
+  }
 }
 
 const copyLink2Clipboard = async (data) => {
   if (isArray(data)) {
     data = data[0]
   }
-  // 链接: https://pan.baidu.com/s/1OtdlYyBNGL0NPpIiLgyG3A 提取码: 93vd
-  await toClipboard(`链接: ${shareUrl.value}${data.shareId} 提取码: ${data.code}`)
-  ElMessage.success('复制成功')
+  const code = data.code || data.sharePassword || ''
+  const link = `${shareUrl.value}${data.shareId}${code ? `?code=${code}` : ''}`
+  try {
+    await toClipboard(link)
+    ElMessage.success('复制成功')
+  } catch (error) {
+    ElMessage.error('复制失败，请手动复制链接')
+  }
 }
 </script>
 
 <style lang="scss" scoped>
 @import '@/assets/filelist.scss';
+
 .share-container {
   height: 100%;
   padding: 10px 20px 0px 0px;
 }
+
 .share-header {
   height: 50px;
   padding-left: 20px;
   font-size: 12px;
+
   .top {
     display: inline-block;
     line-height: 36px;
@@ -205,6 +213,7 @@ const copyLink2Clipboard = async (data) => {
     height: 100%;
     display: inline-block;
     width: calc(100% - 288px);
+
     .nav {
       font-size: 12px;
       color: #03081a;
@@ -215,6 +224,7 @@ const copyLink2Clipboard = async (data) => {
       .txt {
         font-weight: 700;
       }
+
       .count {
         color: #afb3bf;
       }
@@ -224,6 +234,7 @@ const copyLink2Clipboard = async (data) => {
       padding-left: 4px;
     }
   }
+
   .right-detail {
     display: inline-block;
     position: relative;

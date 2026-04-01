@@ -41,3 +41,18 @@ export function delFileApi(params) {
     }
   )
 }
+
+/**
+ * @description: 清空回收站
+ */
+export function clearRecycleApi() {
+  return http.request(
+    {
+      url: `${prefix}/clear`,
+      method: 'DELETE'
+    },
+    {
+      successMessageText: '清空成功'
+    }
+  )
+}

@@ -2,10 +2,11 @@
   <div class="recycle">
     <div class="recycle-header">
       <div class="actions">
-        <el-button type="primary" round style="padding: 8px 24px">
-          <el-icon size="16"><RestOutlined /></el-icon>
-          清空回收站</el-button
-        >
+        <el-button type="primary" round style="padding: 8px 24px" @click="clearRecycleBin">
+          <el-icon size="16">
+            <RestOutlined />
+          </el-icon>
+          清空回收站</el-button>
         <div class="action-more" v-show="selectFiles.length > 0">
           <FileAction :value="selectFiles" :actions="actions" />
         </div>
@@ -17,15 +18,8 @@
     </div>
     <div class="recycle-body">
       <div class="file-list">
-        <BasicTable
-          ref="recycleTableRef"
-          :columns="canEditColumns"
-          :row-key="(row) => row.id"
-          :request="loadDataTable"
-          :loading="true"
-          @select-change="handleTableRowSelect"
-          @fetch-success="fetchSuccess"
-        >
+        <BasicTable ref="recycleTableRef" :columns="canEditColumns" :row-key="(row) => row.id" :request="loadDataTable"
+          :loading="true" @select-change="handleTableRowSelect" @fetch-success="fetchSuccess">
           <template #filename="{ index, row }">
             <div class="file-item">
               <template v-if="(row.fileType == 3 || row.fileType == 1) && row.status == 2">
@@ -42,13 +36,8 @@
               </span>
               <!-- 编辑框 -->
               <div class="edit-panel" v-if="row.showEdit" @click.stop="">
-                <el-input
-                  v-model.trim="row.filenameReal"
-                  ref="editNameRef"
-                  size="small"
-                  :maxLength="190"
-                  @keyup.enter="saveNameEdit(index)"
-                >
+                <el-input v-model.trim="row.filenameReal" ref="editNameRef" size="small" :maxLength="190"
+                  @keyup.enter="saveNameEdit(index)">
                   <template #suffix>
                     {{ row.fileSuffix }}
                   </template>
@@ -74,14 +63,8 @@
         </BasicTable>
       </div>
     </div>
-    <Dialog
-      :show="dialogConfig.show"
-      :title="dialogTitle"
-      :buttons="dialogConfig.buttons"
-      :show-cancel="true"
-      width="400px"
-      @close="dialogConfig.show = false"
-    >
+    <Dialog :show="dialogConfig.show" :title="dialogTitle" :buttons="dialogConfig.buttons" :show-cancel="true"
+      width="400px" @close="dialogConfig.show = false">
       <div class="delete-info">
         <div class="info">
           <span class="text">{{ dialogContent }}</span>
@@ -104,9 +87,9 @@ import Icon from '@/components/Icon.vue'
 import { size2Str } from '@/utils'
 import { RestOutlined } from '@vicons/antd'
 import { isArray } from '@/utils/is'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import Dialog from '@/components/Dialog.vue'
-import { loadDataList, recoveryFileApi, delFileApi } from '@/api/recycle'
+import { loadDataList, recoveryFileApi, delFileApi, clearRecycleApi } from '@/api/recycle'
 
 const recycleTableRef = ref()
 const selectFiles = ref([])
@@ -212,38 +195,69 @@ const confirmDothing = async () => {
   dialogConfig.show = false
   reloadTable()
 }
+
+const clearRecycleBin = async () => {
+  try {
+    await ElMessageBox.confirm('清空后将无法恢复，确认清空回收站吗？', '提示', {
+      confirmButtonText: '确认',
+      cancelButtonText: '取消',
+      type: 'warning'
+    })
+  } catch (error) {
+    return
+  }
+
+  try {
+    await clearRecycleApi()
+    selectFiles.value = []
+    canEditColumns.value[0].label = '文件名'
+    ElMessage.success('回收站已清空')
+    reloadTable()
+  } catch (error) {
+    ElMessage.error(error?.message || '清空失败')
+  }
+}
 </script>
 <style lang="scss" scoped>
 @import '@/assets/filelist.scss';
+
 .recycle {
   height: 100%;
   width: 100%;
   min-width: 750px;
+
   .recycle-header {
     padding: 10px 20px;
+
     .actions {
       display: flex;
       align-items: center;
+
       .action-more {
         margin-left: 16px;
       }
     }
   }
+
   .nav {
     font-size: 12px;
     color: #03081a;
     padding: 0px 20px;
     display: flex;
     justify-content: space-between;
+
     .txt {
       font-weight: 700;
     }
+
     .count {
       color: #afb3bf;
     }
   }
+
   .recycle-body {
     height: calc(100% - 75px);
+
     .file-list {
       padding-left: 4px;
       padding-right: 20px;

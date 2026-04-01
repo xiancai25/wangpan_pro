@@ -6,5 +6,7 @@ const shareController = require('../controllers/share');
 router.get('/loadShareList', shareController.loadShareList);
 router.post('/shareFile', shareController.shareFile);
 router.delete('/cancelShare/:ids', shareController.cancelShare);
+router.get('/public/:shareId', shareController.getPublicShare);
+router.get('/public/:shareId/download', shareController.downloadPublicShare);
 
 module.exports = router;

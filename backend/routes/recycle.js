@@ -6,5 +6,6 @@ const recycleController = require('../controllers/recycle');
 router.get('/loadRecycleList', recycleController.loadRecycleList);
 router.put('/recoverFile/:id', recycleController.recoverFile);
 router.delete('/delFile/:id', recycleController.delFile);
+router.delete('/clear', recycleController.clearRecycle);
 
 module.exports = router;

@@ -1,0 +1,47 @@
+[
+  {
+    "id": "share_1",
+    "shareId": "s1",
+    "fileId": "file_1",
+    "filename": "工作记录.docx",
+    "fileType": 1,
+    "folderType": 0,
+    "shareType": 1,
+    "shareTime": "2026-04-01T03:10:48.827Z",
+    "expireTime": "2026-04-08T03:10:48.828Z",
+    "viewCount": 12,
+    "saveCount": 3,
+    "sharePassword": null,
+    "shareUser": "测试用户"
+  },
+  {
+    "id": "share_2",
+    "shareId": "s2",
+    "fileId": "file_3",
+    "filename": "风景.jpg",
+    "fileType": 2,
+    "folderType": 0,
+    "shareType": 2,
+    "shareTime": "2026-04-01T03:10:48.828Z",
+    "expireTime": null,
+    "viewCount": 25,
+    "saveCount": 8,
+    "sharePassword": "1234",
+    "shareUser": "测试用户"
+  },
+  {
+    "id": "share_3",
+    "shareId": "s3",
+    "fileId": "file_4",
+    "filename": "旅行.mp4",
+    "fileType": 3,
+    "folderType": 0,
+    "shareType": 1,
+    "shareTime": "2026-04-01T03:10:48.828Z",
+    "expireTime": "2026-05-01T03:10:48.828Z",
+    "viewCount": 42,
+    "saveCount": 15,
+    "sharePassword": null,
+    "shareUser": "测试用户"
+  }
+]

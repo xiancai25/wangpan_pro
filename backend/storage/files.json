@@ -1,90 +1,13 @@
 [
   {
-    "id": "file_1775010547329",
-    "name": "d1ba1d28bfa444908cd670b7736fb73a.png",
-    "size": 419814,
-    "type": "image",
-    "parentId": "folder_0",
-    "userId": "user_1",
-    "createTime": "2026-04-01T02:29:07.340Z",
-    "updateTime": "2026-04-01T02:46:03.281Z",
-    "url": "/uploads/files/file_1775010547329.png"
-  },
-  {
-    "id": "file_1775011676554",
-    "name": "trailer.mp4",
-    "size": 4372373,
-    "type": "video",
-    "parentId": "folder_0",
-    "userId": "user_1",
-    "createTime": "2026-04-01T02:47:56.568Z",
-    "updateTime": "2026-04-01T02:48:06.345Z",
-    "url": "/uploads/files/file_1775011676554.mp4"
-  },
-  {
-    "id": "file_1775011713598",
+    "id": "file_1775014355562",
     "name": "Webpack前端面试高频问题汇总（含标准答案+得分要点）.docx",
     "size": 13387,
     "type": "doc",
     "parentId": "folder_0",
     "userId": "user_1",
-    "createTime": "2026-04-01T02:48:33.619Z",
-    "updateTime": "2026-04-01T02:48:33.619Z",
-    "url": "/uploads/files/file_1775011713598.docx"
-  },
-  {
-    "id": "file_1775011748745",
-    "name": "Webpack前端面试高频问题汇总（含标准答案+得分要点）.docx",
-    "size": 13387,
-    "type": "doc",
-    "parentId": "folder_0",
-    "userId": "user_1",
-    "createTime": "2026-04-01T02:49:08.760Z",
-    "updateTime": "2026-04-01T02:49:08.760Z",
-    "url": "/uploads/files/file_1775011748745.docx"
-  },
-  {
-    "id": "file_1775011752004",
-    "name": "关于召开2025年度党支部组织生活会和开展民主评议党员、党支部评星定级工作的通知.docx",
-    "size": 22540,
-    "type": "doc",
-    "parentId": "folder_0",
-    "userId": "user_1",
-    "createTime": "2026-04-01T02:49:12.013Z",
-    "updateTime": "2026-04-01T02:49:12.013Z",
-    "url": "/uploads/files/file_1775011752004.docx"
-  },
-  {
-    "id": "file_1775011758455",
-    "name": "2AB35CABD06A2196975931356DDF2DB2.jpg",
-    "size": 134229,
-    "type": "image",
-    "parentId": "folder_0",
-    "userId": "user_1",
-    "createTime": "2026-04-01T02:49:18.483Z",
-    "updateTime": "2026-04-01T02:49:18.483Z",
-    "url": "/uploads/files/file_1775011758455.jpg"
-  },
-  {
-    "id": "file_1775011773586",
-    "name": "岳永泰-前端实习.pdf",
-    "size": 208418,
-    "type": "doc",
-    "parentId": "folder_0",
-    "userId": "user_1",
-    "createTime": "2026-04-01T02:49:33.608Z",
-    "updateTime": "2026-04-01T02:49:33.608Z",
-    "url": "/uploads/files/file_1775011773586.pdf"
-  },
-  {
-    "id": "file_1775011788425",
-    "name": "岳永泰-前端实习.jpg",
-    "size": 551300,
-    "type": "image",
-    "parentId": "folder_0",
-    "userId": "user_1",
-    "createTime": "2026-04-01T02:49:48.443Z",
-    "updateTime": "2026-04-01T02:49:48.443Z",
-    "url": "/uploads/files/file_1775011788425.jpg"
+    "createTime": "2026-04-01T03:32:35.573Z",
+    "updateTime": "2026-04-01T03:32:35.573Z",
+    "url": "/uploads/files/file_1775014355562.docx"
   }
 ]
