@@ -5,14 +5,11 @@
         <span class="title">AI问答</span>
         <span class="desc">基于已上传文件进行内容总结（Word / PDF / Markdown）</span>
       </div>
-      <div class="right">
-        <el-tag type="info" effect="plain">静态演示页</el-tag>
-      </div>
     </div>
 
     <div class="ai-body">
       <div class="file-panel">
-        <div class="panel-title">已上传文件</div>
+        <div class="panel-title">可分析文件</div>
         <div class="file-list">
           <div v-for="item in files" :key="item.id" :class="['file-item', selectedFileId === item.id ? 'active' : '']"
             @click="selectedFileId = item.id">
@@ -33,13 +30,15 @@
             当前文件：<span class="file-name">{{ currentFile?.filename || '未选择' }}</span>
           </div>
           <div class="quick-actions">
-            <el-button size="small" type="primary" plain>生成摘要</el-button>
-            <el-button size="small" plain>提炼大纲</el-button>
-            <el-button size="small" plain>关键结论</el-button>
+            <el-button size="small" type="primary" plain :loading="sending"
+              @click="askByPreset('请生成一段完整摘要。')">生成摘要</el-button>
+            <el-button size="small" plain :loading="sending" @click="askByPreset('请提炼一份结构化大纲。')">提炼大纲</el-button>
+            <el-button size="small" plain :loading="sending" @click="askByPreset('请输出关键结论与建议。')">关键结论</el-button>
           </div>
         </div>
 
         <div class="chat-window">
+          <div v-if="messages.length === 0" class="empty-tip">请选择文件并开始提问</div>
           <div v-for="msg in messages" :key="msg.id"
             :class="['msg-row', msg.role === 'user' ? 'is-user' : 'is-assistant']">
             <div class="bubble">
@@ -50,10 +49,10 @@
 
         <div class="chat-input">
           <el-input v-model="inputValue" type="textarea" :rows="3" resize="none"
-            placeholder="请输入你的问题，例如：请总结这份文档的核心观点与行动项。" />
+            placeholder="请输入你的问题，例如：请总结这份文档的核心观点与行动项。" @keydown.enter.exact.prevent="handleSend" />
           <div class="actions">
-            <span class="hint">当前为静态页面，后续可接入大模型接口</span>
-            <el-button type="primary">发送</el-button>
+            <span class="hint">支持文件类型：.docx / .pdf / .md / .txt</span>
+            <el-button type="primary" :loading="sending" :disabled="!canSend" @click="handleSend">发送</el-button>
           </div>
         </div>
       </div>
@@ -68,57 +67,124 @@ export default {
 </script>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import Icon from '@/components/Icon.vue'
+import { loadDataList } from '@/api/file'
+import { summarizeFileApi } from '@/api/ai'
+import { size2Str } from '@/utils'
 
-const files = ref([
-  {
-    id: 'f1',
-    filename: '项目可行性评估报告.docx',
-    fileType: 5,
-    typeLabel: 'Word',
-    sizeText: '1.28MB'
-  },
-  {
-    id: 'f2',
-    filename: '产品需求说明书.pdf',
-    fileType: 4,
-    typeLabel: 'PDF',
-    sizeText: '2.03MB'
-  },
-  {
-    id: 'f3',
-    filename: '迭代复盘记录.md',
-    fileType: 7,
-    typeLabel: 'Markdown',
-    sizeText: '46KB'
-  }
-])
+const files = ref([])
+const sending = ref(false)
+const supportExt = ['.docx', '.pdf', '.md', '.txt']
 
-const selectedFileId = ref(files.value[0].id)
+const selectedFileId = ref('')
 const inputValue = ref('请基于当前文件，给出三段式摘要：背景、核心问题、下一步建议。')
 
 const currentFile = computed(() => files.value.find((item) => item.id === selectedFileId.value))
+const canSend = computed(() => {
+  return !!currentFile.value && !!(inputValue.value || '').trim() && !sending.value
+})
 
-const messages = ref([
-  {
-    id: 'm1',
-    role: 'assistant',
-    content:
-      '已读取《项目可行性评估报告.docx》。你可以让我执行：全文总结、章节摘要、风险清单提取、行动项整理。'
-  },
-  {
-    id: 'm2',
-    role: 'user',
-    content: '请用简洁语言总结这份文档。'
-  },
-  {
-    id: 'm3',
-    role: 'assistant',
-    content:
-      '总结：1）项目具备业务价值，但短期需控制实施范围；2）主要风险在数据质量与跨部门协同；3）建议按“试点-评估-扩展”三阶段推进。'
+const messages = ref([])
+
+const getExt = (name = '') => {
+  const i = name.lastIndexOf('.')
+  return i >= 0 ? name.substring(i).toLowerCase() : ''
+}
+
+const getTypeLabel = (ext) => {
+  if (ext === '.docx') return 'Word'
+  if (ext === '.pdf') return 'PDF'
+  if (ext === '.md') return 'Markdown'
+  if (ext === '.txt') return 'Text'
+  return 'Unknown'
+}
+
+const pushMessage = (role, content) => {
+  messages.value.push({
+    id: `${Date.now()}_${Math.random().toString(16).slice(2)}`,
+    role,
+    content
+  })
+}
+
+const loadFiles = async () => {
+  try {
+    const res = await loadDataList({ page: 1, pageSize: 200, filePid: 'folder_0' })
+    const rows = (res.records || []).filter((row) => {
+      if (row.folderType === 1) return false
+      return supportExt.includes(getExt(row.filename))
+    })
+
+    files.value = rows.map((row) => {
+      const ext = getExt(row.filename)
+      return {
+        id: row.id,
+        filename: row.filename,
+        fileType: row.fileType,
+        typeLabel: getTypeLabel(ext),
+        sizeText: row.fileSize ? size2Str(row.fileSize) : '-'
+      }
+    })
+
+    if (files.value.length > 0) {
+      selectedFileId.value = files.value[0].id
+      pushMessage('assistant', `已加载 ${files.value.length} 个可分析文件，请选择后提问。`)
+    } else {
+      pushMessage('assistant', '未找到可分析文件，请先上传 .docx / .pdf / .md / .txt 文件。')
+    }
+  } catch (error) {
+    ElMessage.error(error?.message || '加载文件列表失败')
   }
-])
+}
+
+const sendQuestion = async (presetPrompt) => {
+  const file = currentFile.value
+  if (!file) {
+    ElMessage.warning('请先选择文件')
+    return
+  }
+
+  const prompt = (presetPrompt || inputValue.value || '').trim()
+  if (!prompt) {
+    ElMessage.warning('请输入问题')
+    return
+  }
+
+  pushMessage('user', prompt)
+  if (!presetPrompt) {
+    inputValue.value = ''
+  }
+  sending.value = true
+  try {
+    const res = await summarizeFileApi({
+      fileId: file.id,
+      prompt
+    })
+    const answer = res?.answer || res?.data?.answer || '模型未返回内容'
+    pushMessage('assistant', answer)
+  } catch (error) {
+    const msg = error?.message || '请求失败，请检查后端与API Key配置'
+    pushMessage('assistant', `请求失败：${msg}`)
+    ElMessage.error(msg)
+  } finally {
+    sending.value = false
+  }
+}
+
+const handleSend = () => {
+  if (sending.value) return
+  sendQuestion()
+}
+
+const askByPreset = async (prompt) => {
+  await sendQuestion(prompt)
+}
+
+onMounted(() => {
+  loadFiles()
+})
 </script>
 
 <style lang="scss" scoped>
@@ -247,6 +313,13 @@ const messages = ref([
     overflow: auto;
     padding: 16px;
     background: linear-gradient(180deg, #f8fbff 0%, #ffffff 40%);
+
+    .empty-tip {
+      color: #94a3b8;
+      font-size: 13px;
+      text-align: center;
+      margin-top: 24px;
+    }
 
     .msg-row {
       display: flex;

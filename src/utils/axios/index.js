@@ -129,6 +129,10 @@ const transform = {
       return res
     }
 
+    if (!res) {
+      throw new Error('请求出错，请稍候重试')
+    }
+
     // 不进行任何处理，直接返回
     // 用于页面代码可能需要直接获取code，data，message这些信息时开启
     if (!isTransformResponse) {
@@ -341,7 +345,7 @@ const transform = {
     try {
       if (code === 'ECONNABORTED' && message.indexOf('timeout') !== -1) {
         $message.error('接口请求超时，请刷新页面重试!')
-        return
+        return Promise.reject(error)
       }
       if (err && err.includes('Network Error')) {
         $dialog.alert('请检查您的网络连接是否正常', '网络异常', {

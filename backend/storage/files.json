@@ -9,5 +9,16 @@
     "createTime": "2026-04-01T03:32:35.573Z",
     "updateTime": "2026-04-01T03:32:35.573Z",
     "url": "/uploads/files/file_1775014355562.docx"
+  },
+  {
+    "id": "file_1775017506536",
+    "name": "AI大模型开发（Python）V6.5-详细版大纲.pdf",
+    "size": 6439412,
+    "type": "doc",
+    "parentId": "folder_0",
+    "userId": "user_1",
+    "createTime": "2026-04-01T04:25:06.564Z",
+    "updateTime": "2026-04-01T04:25:06.564Z",
+    "url": "/uploads/files/file_1775017506536.pdf"
   }
 ]

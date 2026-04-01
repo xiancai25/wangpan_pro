@@ -22,10 +22,16 @@ export const useUserStore = defineStore({
     async fetchUserSpace() {
       try {
         const res = await getUseSpaceApi()
+        const totalSpace = Number(res?.totalSpace ?? res?.spaceTotal ?? 0)
+        const useSpace = Number(res?.useSpace ?? res?.spaceUsed ?? 0)
+        const normalizedSpace = {
+          totalSpace: Number.isFinite(totalSpace) ? totalSpace : 0,
+          useSpace: Number.isFinite(useSpace) ? useSpace : 0
+        }
         const ex = 7 * 24 * 60 * 60
-        storage.set(USER_SPACE, res, ex)
-        this.setUserSapce(res)
-        return Promise.resolve(res)
+        storage.set(USER_SPACE, normalizedSpace, ex)
+        this.setUserSapce(normalizedSpace)
+        return Promise.resolve(normalizedSpace)
       } catch (e) {
         return Promise.reject(e)
       }

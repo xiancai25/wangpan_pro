@@ -73,6 +73,11 @@ export function deepMerge(src = {}, target = {}) {
 }
 
 export function size2Str(limit) {
+  limit = Number(limit)
+  if (!Number.isFinite(limit) || limit < 0) {
+    limit = 0
+  }
+
   var size = ''
   if (limit < 1024) {
     // 小于 1KB 转为B

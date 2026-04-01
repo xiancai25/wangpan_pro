@@ -2,10 +2,12 @@ const express = require('express');
 const cors = require('cors');
 const http = require('http');
 const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const userRoutes = require('./routes/user');
 const fileRoutes = require('./routes/file');
 const shareRoutes = require('./routes/share');
 const recycleRoutes = require('./routes/recycle');
+const aiRoutes = require('./routes/ai');
 const { initWebSocketServer } = require('./websocket');
 
 const app = express();
@@ -63,6 +65,7 @@ app.use('/', userRoutes);
 app.use('/file', fileRoutes);
 app.use('/share', shareRoutes);
 app.use('/recycle', recycleRoutes);
+app.use('/ai', aiRoutes);
 
 // 启动服务器
 const PORT = process.env.PORT || 3000;
