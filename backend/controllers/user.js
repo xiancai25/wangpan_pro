@@ -30,6 +30,22 @@ if (!fs.existsSync(avatarsDir)) {
   fs.mkdirSync(avatarsDir, { recursive: true });
 }
 
+const findAvatarFileByUserId = (userId) => {
+  if (!userId) return null;
+  const prefix = `${userId}.`;
+  const files = fs
+    .readdirSync(avatarsDir)
+    .filter((name) => name.startsWith(prefix))
+    .map((name) => ({
+      name,
+      fullPath: path.join(avatarsDir, name),
+      mtime: fs.statSync(path.join(avatarsDir, name)).mtimeMs
+    }))
+    .sort((a, b) => b.mtime - a.mtime);
+
+  return files.length > 0 ? files[0].fullPath : null;
+};
+
 const findUserById = (userId) => {
   for (const user of users.values()) {
     if (user.id === userId) return user;
@@ -252,6 +268,18 @@ exports.updateUserAvatar = (req, res) => {
   }
 
   const ext = path.extname(req.file.originalname || '').toLowerCase() || '.png';
+
+  // 保持每个用户仅保留一个头像文件，避免历史文件干扰读取。
+  const oldFiles = fs.readdirSync(avatarsDir).filter((name) => name.startsWith(`${user.id}.`));
+  oldFiles.forEach((name) => {
+    const fullPath = path.join(avatarsDir, name);
+    try {
+      fs.unlinkSync(fullPath);
+    } catch (error) {
+      // 忽略删除失败，不影响新头像保存。
+    }
+  });
+
   const avatarPath = path.join(avatarsDir, `${user.id}${ext}`);
   fs.writeFileSync(avatarPath, req.file.buffer);
   
@@ -273,13 +301,20 @@ exports.updateUserAvatar = (req, res) => {
 exports.getAvatar = (req, res) => {
   const { userId } = req.params;
   const user = findUserById(userId);
+  const avatarPathFromStore = user && user.avatarFile && fs.existsSync(user.avatarFile) ? user.avatarFile : null;
+  const avatarPath = avatarPathFromStore || findAvatarFileByUserId(userId);
 
-  if (!user || !user.avatarFile || !fs.existsSync(user.avatarFile)) {
+  if (!avatarPath) {
     res.setHeader('Content-Type', 'image/png');
     return res.status(200).send(onePixelPng);
   }
 
-  const ext = path.extname(user.avatarFile).toLowerCase();
+  if (user && user.avatarFile !== avatarPath) {
+    user.avatarFile = avatarPath;
+    users.set(user.username, user);
+  }
+
+  const ext = path.extname(avatarPath).toLowerCase();
   const mimeMap = {
     '.jpg': 'image/jpeg',
     '.jpeg': 'image/jpeg',
@@ -289,7 +324,7 @@ exports.getAvatar = (req, res) => {
     '.webp': 'image/webp'
   };
   res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
-  fs.createReadStream(user.avatarFile).pipe(res);
+  fs.createReadStream(avatarPath).pipe(res);
 };
 
 // 修改密码

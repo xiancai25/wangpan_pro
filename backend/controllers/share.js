@@ -62,12 +62,16 @@ exports.loadShareList = (req, res) => {
   const start = (page - 1) * pageSize;
   const end = start + parseInt(pageSize);
   const paginatedShares = shareList.slice(start, end);
+  const totalItems = shareList.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / parseInt(pageSize)));
   
   res.json({
     code: 2000,
     data: {
       list: paginatedShares,
-      total: shareList.length,
+      records: paginatedShares,
+      total: totalItems,
+      pages: totalPages,
       page: parseInt(page),
       pageSize: parseInt(pageSize)
     },

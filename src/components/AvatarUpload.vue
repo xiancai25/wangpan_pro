@@ -6,7 +6,7 @@
       </template>
       <template v-else>
         <img :src="`${modelValue.qqAvatar}`" v-if="modelValue && modelValue.qqAvatar" />
-        <img :src="`${proxy.globalInfo.avatarUrl}${modelValue.userId}?${timestamp}`" v-else />
+        <img :src="`${avatarUrl}${modelValue?.userId || ''}?${timestamp}`" v-else />
       </template>
     </div>
     <div class="select-btn">
@@ -22,9 +22,11 @@ export default {
 }
 </script>
 <script setup>
-import { getCurrentInstance, ref } from 'vue'
+import { ref } from 'vue'
+import { useGlobalSetting } from '@/hooks/setting'
 
-const { proxy } = getCurrentInstance()
+const globalSetting = useGlobalSetting()
+const avatarUrl = globalSetting.urlPrefix + globalSetting.avatarUrl
 const props = defineProps({
   modelValue: {
     type: Object,

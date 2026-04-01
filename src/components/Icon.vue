@@ -1,6 +1,8 @@
 <template>
   <span :class="customClass" :style="{ width: width + 'px', height: computedHeight }">
-    <img :src="getImage()" :style="{ 'object-fit': fit }" />
+    <video v-if="isVideoCover" :src="getCoverUrl()" muted preload="metadata" playsinline
+      :style="{ 'object-fit': fit }"></video>
+    <img v-else :src="getImage()" :style="{ 'object-fit': fit }" />
   </span>
 </template>
 
@@ -45,6 +47,7 @@ const props = defineProps({
 
 const globalSetting = useGlobalSetting()
 const imageUrl = globalSetting.urlPrefix + globalSetting.imgUrl
+const apiBaseUrl = (globalSetting.apiUrl || '').replace(/\/$/, '')
 
 const computedHeight = computed(() => {
   if (props.height) {
@@ -58,10 +61,30 @@ const computedHeight = computed(() => {
   }
 })
 const { fileTypeMap } = fileSetting
+const normalizeCoverUrl = (cover) => {
+  if (!cover) return ''
+  if (/^https?:\/\//i.test(cover)) {
+    return cover
+  }
+  if (cover.startsWith('/')) {
+    return `${apiBaseUrl}${cover}`
+  }
+  return imageUrl + cover
+}
+
+const getCoverUrl = () => normalizeCoverUrl(props.cover)
+
+const isVideoCover = computed(() => {
+  if (!props.cover) return false
+  if (props.fileType === 1) return true
+  const url = getCoverUrl().split('?')[0].toLowerCase()
+  return ['.mp4', '.webm', '.mov', '.m4v'].some((ext) => url.endsWith(ext))
+})
+
 const getImage = () => {
   if (props.cover) {
     // 视频，图片封面
-    return imageUrl + props.cover
+    return getCoverUrl()
   }
   let icon = 'unknow_icon'
   if (props.iconName) {
@@ -82,7 +105,14 @@ const getImage = () => {
   border-radius: 3px;
   // overflow: hidden;
 }
+
 img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+video {
   display: block;
   width: 100%;
   height: 100%;

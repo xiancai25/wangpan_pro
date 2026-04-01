@@ -55,6 +55,14 @@ function getFileCategoryCode(fileTypeCode) {
   return 5;
 }
 
+function getFileCover(file, fileTypeCode) {
+  // 图片/视频优先使用源文件地址作为展示封面。
+  if ([1, 3].includes(fileTypeCode)) {
+    return file.url || '';
+  }
+  return '';
+}
+
 // 初始化默认数据
 metadataStore.initializeDefaultData();
 
@@ -139,7 +147,7 @@ exports.loadDataList = (req, res) => {
     updateTime: file.updateTime,
     userId: file.userId || 'user_1',
     nickname: '系统用户',
-    fileCover: '',
+    fileCover: getFileCover(file, fileTypeCode),
     url: file.url
   });
   });

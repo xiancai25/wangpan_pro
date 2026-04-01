@@ -167,6 +167,7 @@ import { FileAction, ShareFile, FolderSelect, DeleteFile } from '@/components/Fi
 import { createActions } from './actions'
 import fileSetting from '@/settings/fileSetting'
 import { isArray } from '@/utils/is'
+import { useGlobalSetting } from '@/hooks/setting'
 
 const columns = [
   {
@@ -192,6 +193,7 @@ const columns = [
 
 const emit = defineEmits(['addFile'])
 const { fileUrlMap } = fileSetting
+const globalSetting = useGlobalSetting()
 const dataTableRef = ref()
 const editNameRef = ref()
 const navigationRef = ref()
@@ -376,7 +378,20 @@ const saveNameEdit = async (index) => {
 // 下载链接
 const handleDownloadFile = async (data) => {
   if (isArray(data)) return
-  window.open(fileUrlMap[0].downloadUrl + '/' + data.id, '_blank')
+
+  const baseApiUrl = (globalSetting.apiUrl || window.location.origin).replace(/\/$/, '')
+  const urlPrefix = globalSetting.urlPrefix || ''
+  const downloadUrl = `${baseApiUrl}${urlPrefix}/file/download/${data.id}`
+
+  const link = document.createElement('a')
+  link.href = downloadUrl
+  link.rel = 'noopener noreferrer'
+  if (data.filename) {
+    link.download = data.filename
+  }
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
 }
 
 defineExpose({ reloadTable })
