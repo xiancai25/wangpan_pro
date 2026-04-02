@@ -1,0 +1,22 @@
+[
+  {
+    "id": "user_1",
+    "username": "test@example.com",
+    "password": "123456",
+    "nickname": "测试用户",
+    "avatar": "",
+    "email": "test@example.com",
+    "spaceTotal": 5368709120,
+    "spaceUsed": 1073741824
+  },
+  {
+    "id": "user_1775025550113",
+    "username": "2529856569@qq.com",
+    "password": "123456q",
+    "nickname": "11111111",
+    "avatar": "",
+    "email": "2529856569@qq.com",
+    "spaceTotal": 5368709120,
+    "spaceUsed": 0
+  }
+]

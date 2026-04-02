@@ -6,5 +6,20 @@
     "userId": "user_1",
     "createTime": "2026-03-31T12:17:22.563Z",
     "updateTime": "2026-03-31T12:17:22.565Z"
+  },
+  {
+    "id": "folder_1775020407649",
+    "parentId": "folder_0",
+    "userId": "user_1",
+    "createTime": "2026-04-01T05:13:27.649Z",
+    "updateTime": "2026-04-01T05:13:27.649Z"
+  },
+  {
+    "id": "folder_1775020800125",
+    "name": "renamed_17750208091",
+    "parentId": "folder_0",
+    "userId": "user_1",
+    "createTime": "2026-04-01T05:20:00.125Z",
+    "updateTime": "2026-04-01T05:20:50.451Z"
   }
 ]

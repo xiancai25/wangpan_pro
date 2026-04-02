@@ -15,6 +15,7 @@ import { ElMessageBox, ElMessage } from 'element-plus'
 import { useGlobalSetting } from '@/hooks/setting'
 import { getAccessToken, getRefreshToken, setAccessToken, setRefreshToken, clearTokens, isTokenExpiringSoon } from '@/utils/auth'
 import { refreshToken as refreshTokenApi } from '@/api/user'
+import { createOfflineSubmitManager, shouldQueueOffline } from '@/utils/offlineQueue'
 
 const globSetting = useGlobalSetting()
 const urlPrefix = globSetting.urlPrefix || ''
@@ -23,6 +24,7 @@ const urlPrefix = globSetting.urlPrefix || ''
 let isRefreshing = false
 // 待重试的请求队列
 let requests = []
+let offlineSubmitManager = null
 
 /**
  * 刷新 AccessToken
@@ -283,6 +285,14 @@ const transform = {
     // TODO 此处要根据后端接口返回格式修改
     const msg = response && response.data && response.data.message ? response.data.message : ''
     const err = error.toString()
+
+    if (offlineSubmitManager && shouldQueueOffline(config, error)) {
+      const queued = await offlineSubmitManager.enqueue(config)
+      if (queued) {
+        $message.warning('网络异常，提交已离线保存，联网后会自动重试')
+        return Promise.reject(new Error('请求已加入离线队列'))
+      }
+    }
     
     // Token 过期，尝试无感刷新
     if (response?.status === 401 || response?.data?.code === ResultEnum.TOKEN_TIMEOUT) {
@@ -405,7 +415,9 @@ function createAxios(opt) {
           // 忽略重复请求
           ignoreCancelToken: true,
           // 是否携带token（默认携带）
-          withToken: true
+          withToken: true,
+          // 是否启用离线提交队列
+          enableOfflineQueue: true
         },
         withCredentials: false
       },
@@ -415,3 +427,11 @@ function createAxios(opt) {
 }
 
 export const http = createAxios()
+
+offlineSubmitManager = createOfflineSubmitManager({
+  maxEntries: 300,
+  sender: (config) => {
+    return http.getAxios().request(config)
+  }
+})
+offlineSubmitManager.start()

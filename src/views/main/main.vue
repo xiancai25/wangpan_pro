@@ -332,7 +332,7 @@ const renameFile = (row) => {
     row.fileSuffix = ''
   }
   nextTick(() => {
-    editNameRef.value = true
+    editNameRef.value?.focus()
   })
 }
 // 取消重命名
@@ -352,6 +352,7 @@ const saveNameEdit = async (index) => {
   const { id, filePid, folderType, filenameReal } = dataTableRef.value.tableElRef.data[index]
   if (filenameReal == '' || filenameReal.indexOf('/') != -1) {
     ElMessage.warning(`文件${folderType == 1 ? '夹' : ''}名不能为空，且不能含有 '/'`)
+    dataTableRef.value.setLoading(false)
     return
   }
   if (id == '') {
@@ -360,15 +361,15 @@ const saveNameEdit = async (index) => {
       const res = await newFolderApi({ filePid, filename: filenameReal })
       dataTableRef.value.setRowValue(res, 0)
     } catch (error) {
-      cancelNameEdit(0)
+      cancelNameEdit(index)
     }
   } else {
     // 重命名
     try {
-      const res = await renameApi({ id, filename: filenameReal })
+      const res = await renameApi({ id, filename: filenameReal, folderType })
       dataTableRef.value.setRowValue(res, index)
     } catch (error) {
-      cancelNameEdit(0)
+      cancelNameEdit(index)
     }
   }
   editing.value = false

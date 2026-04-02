@@ -38,3 +38,33 @@ npm run build
 ```sh
 npm run lint
 ```
+
+## 简易部署（让别人电脑可访问）
+
+项目已提供 Docker Compose 版本的一键部署文件，适合部署到云服务器。
+
+1. 准备服务器（推荐 Ubuntu），安装 Docker 与 Docker Compose。
+2. 进入部署目录，复制环境变量模板：
+
+```sh
+cd deploy
+cp .env.deploy.example .env.deploy
+```
+
+3. 编辑 `deploy/.env.deploy`，至少配置 MySQL 与 SMTP 参数。
+4. 启动服务：
+
+```sh
+docker compose --env-file .env.deploy -f docker-compose.yml up -d --build
+```
+
+5. 打开浏览器访问：
+
+```text
+http://<服务器IP>/mypan/
+```
+
+说明：
+- 前端由 Nginx 托管，API 通过 `/mypan-api` 转发到后端。
+- MySQL、后端上传目录、后端业务存储均使用 Docker Volume 持久化。
+- 如需 HTTPS，可在外层加 Caddy 或 Nginx+certbot。

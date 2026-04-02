@@ -256,7 +256,15 @@ exports.uploadFile = async (req, res) => {
 
 // 新建文件夹
 exports.newFolder = (req, res) => {
-  const { folderName, parentId } = req.body;
+  const folderName = String(req.body?.folderName || req.body?.filename || '').trim();
+  const parentId = normalizeFolderId(req.body?.parentId || req.body?.filePid || ROOT_FOLDER_ID);
+
+  if (!folderName) {
+    return res.json({
+      code: 5000,
+      msg: '文件夹名称不能为空'
+    });
+  }
   
   // 检查文件夹是否已存在
   const existingFolders = metadataStore.getFoldersByParent(parentId);
@@ -272,7 +280,7 @@ exports.newFolder = (req, res) => {
   const newFolder = {
     id: `folder_${Date.now()}`,
     name: folderName,
-    parentId: parentId || 'folder_0',
+    parentId,
     userId: 'user_1',
     createTime: new Date().toISOString(),
     updateTime: new Date().toISOString()
@@ -282,7 +290,18 @@ exports.newFolder = (req, res) => {
   
   res.json({
     code: 2000,
-    data: newFolder,
+    data: {
+      id: newFolder.id,
+      filename: newFolder.name,
+      folderType: 1,
+      fileType: 0,
+      filePid: newFolder.parentId,
+      fileSize: 0,
+      status: 2,
+      updateTime: newFolder.updateTime,
+      userId: newFolder.userId,
+      nickname: '系统用户'
+    },
     msg: '创建成功'
   });
 };
@@ -309,28 +328,20 @@ exports.getFolderInfo = (req, res) => {
 
 // 重命名文件/文件夹
 exports.rename = (req, res) => {
-  const { id, name, type } = req.body;
-  
-  if (type === 1) {
-    // 重命名文件
-    const file = metadataStore.getFile(id);
-    if (!file) {
-      return res.json({
-        code: 5000,
-        msg: '文件不存在'
-      });
-    }
-    
-    metadataStore.updateFile(id, { name });
-    const updatedFile = metadataStore.getFile(id);
-    
-    res.json({
-      code: 2000,
-      data: updatedFile,
-      msg: '重命名成功'
+  const id = req.body?.id;
+  const folderType = Number(req.body?.folderType);
+  const rawFilename = String(req.body?.filename || req.body?.name || '').trim();
+
+  if (!id || !rawFilename) {
+    return res.json({
+      code: 5000,
+      msg: '参数错误'
     });
-  } else {
-    // 重命名文件夹
+  }
+
+  const isFolder = folderType === 1 || String(id).startsWith('folder_');
+
+  if (isFolder) {
     const folder = metadataStore.getFolder(id);
     if (!folder) {
       return res.json({
@@ -338,16 +349,61 @@ exports.rename = (req, res) => {
         msg: '文件夹不存在'
       });
     }
-    
-    metadataStore.updateFolder(id, { name });
+
+    metadataStore.updateFolder(id, { name: rawFilename });
     const updatedFolder = metadataStore.getFolder(id);
-    
-    res.json({
+
+    return res.json({
       code: 2000,
-      data: updatedFolder,
+      data: {
+        id: updatedFolder.id,
+        filename: updatedFolder.name,
+        folderType: 1,
+        fileType: 0,
+        filePid: updatedFolder.parentId,
+        fileSize: 0,
+        status: 2,
+        updateTime: updatedFolder.updateTime,
+        userId: updatedFolder.userId || 'user_1',
+        nickname: '系统用户'
+      },
       msg: '重命名成功'
     });
   }
+
+  const file = metadataStore.getFile(id);
+  if (!file) {
+    return res.json({
+      code: 5000,
+      msg: '文件不存在'
+    });
+  }
+
+  const ext = path.extname(file.name || '');
+  const fileName = ext && !rawFilename.endsWith(ext) ? `${rawFilename}${ext}` : rawFilename;
+  metadataStore.updateFile(id, { name: fileName });
+  const updatedFile = metadataStore.getFile(id);
+  const fileTypeCode = getFileTypeCode(updatedFile);
+
+  return res.json({
+    code: 2000,
+    data: {
+      id: updatedFile.id,
+      filename: updatedFile.name,
+      folderType: 0,
+      fileType: fileTypeCode,
+      fileCategory: getFileCategoryCode(fileTypeCode),
+      filePid: updatedFile.parentId,
+      fileSize: updatedFile.size || 0,
+      status: 2,
+      updateTime: updatedFile.updateTime,
+      userId: updatedFile.userId || 'user_1',
+      nickname: '系统用户',
+      fileCover: getFileCover(updatedFile, fileTypeCode),
+      url: updatedFile.url
+    },
+    msg: '重命名成功'
+  });
 };
 
 // 获取所有文件夹

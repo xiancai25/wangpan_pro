@@ -124,6 +124,30 @@ const globalSetting = useGlobalSetting()
 const api = {
   checkCode: globalSetting.apiUrl + '/checkCode'
 }
+const getDefaultFormData = () => ({
+  email: '',
+  password: '',
+  emailCode: '',
+  nickname: '',
+  registerPassword: '',
+  reRegisterPassword: '',
+  checkCode: ''
+})
+
+const checkRegisterPassword = (rule, value, callback) => {
+  if (!value) {
+    callback(new Error(rule.message))
+    return
+  }
+  // 不限制位数，仅要求至少包含字母和数字。
+  const reg = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d~!@#$%^&*._-]+$/
+  if (!reg.test(value)) {
+    callback(new Error('密码至少包含字母和数字'))
+    return
+  }
+  callback()
+}
+
 const checkRePassword = (rule, value, callback) => {
   if (value !== formData.value.registerPassword) {
     callback(new Error(rule.message))
@@ -134,9 +158,7 @@ const checkRePassword = (rule, value, callback) => {
 // 操作类型：0:注册，1:登陆，2:重置密码
 const opType = ref(1)
 const loginFormRef = ref()
-const formData = ref({
-  email: ''
-})
+const formData = ref(getDefaultFormData())
 const rules = reactive({
   email: [
     { required: true, message: '请输入邮箱', trigger: 'blur' },
@@ -146,7 +168,7 @@ const rules = reactive({
   nickname: [{ required: true, message: '请输入昵称', trigger: 'blur' }],
   registerPassword: [
     { required: true, message: '请输入密码', trigger: 'blur' },
-    { validator: Verify.password, message: '密码只能是数字, 字母, 特殊字符8-18位', trigger: 'blur' }
+    { validator: checkRegisterPassword, message: '密码至少包含字母和数字', trigger: 'blur' }
   ],
   reRegisterPassword: [
     { required: true, message: '请再次输入密码', trigger: 'blur' },
@@ -178,6 +200,7 @@ const checkCodeUrl4SendMailCode = ref(api.checkCode)
 onMounted(() => {
   showPanel(1)
   formData.value = {
+    ...getDefaultFormData(),
     email: 'test@example.com',
     password: '123456'
   }
@@ -217,7 +240,7 @@ const resetForm = () => {
   // 刷新验证码
   changeCheckCode(0)
   loginFormRef.value.resetFields()
-  formData.value = {}
+  formData.value = getDefaultFormData()
 }
 // 发送邮箱验证码
 const sendMailCode = () => {
@@ -238,69 +261,71 @@ const sendMailCode = () => {
   })
 }
 // 登陆，注册，重置密码提交表单
-const doSubmit = () => {
-  loginFormRef.value.validate(async (valid) => {
-    if (!valid) {
-      return
-    }
-    let params = {}
-    Object.assign(params, formData.value)
-    // 注册 找回密码
-    if (opType.value == 0 || opType.value == 2) {
-      params.password = params.reRegisterPassword
-      delete params.reRegisterPassword
-      delete params.registerPassword
-    }
-    try {
-      switch (opType.value) {
-        case 0: {
-          await register(params)
-          ElMessage.success('注册成功，请登陆')
-          showPanel(1)
-          break
-        }
-        case 1: {
-          params.username = params.email
-          const res = await login(params)
-          ElMessage.success('登陆成功, 等待跳转即可')
+const doSubmit = async () => {
+  try {
+    await loginFormRef.value.validate()
+  } catch (e) {
+    ElMessage.warning('请先完善表单信息')
+    return
+  }
 
-          // 保存 Token（如果服务端返回了 Token）
-          // 假设返回格式：{ accessToken, refreshToken, expireTime, ...userInfo }
-          if (res.token) {
-            setAccessToken(res.token, res.expireTime)
-          }
-          if (res.refreshToken) {
-            setRefreshToken(res.refreshToken)
-          }
-
-          // 存储cookie（用户信息）
-          // 如果服务端返回的 userInfo 在 res 中，需要提取出来
-          const userInfo = {
-            ...(res.userInfo || res),
-            id: res.userId || res.id,
-            userId: res.userId || res.id
-          }
-          VueCookie.set('userInfo', userInfo, 0)
-
-          // 重定向到原始页面
-          const toPath = decodeURIComponent(route.query?.redirect || '/')
-          if (route.name == LOGIN_NAME) {
-            router.replace('/')
-          } else router.replace(toPath)
-          break
-        }
-        case 2: {
-          await resetPwd(params)
-          ElMessage.success('密码重置成功，请登陆')
-          showPanel(1)
-          break
-        }
+  let params = {}
+  Object.assign(params, formData.value)
+  // 注册 找回密码
+  if (opType.value == 0 || opType.value == 2) {
+    params.password = params.reRegisterPassword
+    delete params.reRegisterPassword
+    delete params.registerPassword
+  }
+  try {
+    switch (opType.value) {
+      case 0: {
+        await register(params)
+        ElMessage.success('注册成功，请登陆')
+        showPanel(1)
+        break
       }
-    } catch (error) {
-      ElMessage.error(error?.message || error?.msg || '登录失败，请检查账号密码')
-      changeCheckCode(0)
+      case 1: {
+        params.username = params.email
+        const res = await login(params)
+        ElMessage.success('登陆成功, 等待跳转即可')
+
+        // 保存 Token（如果服务端返回了 Token）
+        // 假设返回格式：{ accessToken, refreshToken, expireTime, ...userInfo }
+        if (res.token) {
+          setAccessToken(res.token, res.expireTime)
+        }
+        if (res.refreshToken) {
+          setRefreshToken(res.refreshToken)
+        }
+
+        // 存储cookie（用户信息）
+        // 如果服务端返回的 userInfo 在 res 中，需要提取出来
+        const userInfo = {
+          ...(res.userInfo || res),
+          id: res.userId || res.id,
+          userId: res.userId || res.id
+        }
+        VueCookie.set('userInfo', userInfo, 0)
+
+        // 重定向到原始页面
+        const toPath = decodeURIComponent(route.query?.redirect || '/')
+        if (route.name == LOGIN_NAME) {
+          router.replace('/')
+        } else router.replace(toPath)
+        break
+      }
+      case 2: {
+        await resetPwd(params)
+        ElMessage.success('密码重置成功，请登陆')
+        showPanel(1)
+        break
+      }
     }
-  })
+  } catch (error) {
+    ElMessage.error(error?.message || error?.msg || '登录失败，请检查账号密码')
+    changeCheckCode(0)
+  }
 }
 </script>
 

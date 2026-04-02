@@ -9,6 +9,7 @@ const shareRoutes = require('./routes/share');
 const recycleRoutes = require('./routes/recycle');
 const aiRoutes = require('./routes/ai');
 const { initWebSocketServer } = require('./websocket');
+const { initMySQLSchema } = require('./db/mysql');
 
 const app = express();
 const server = http.createServer(app);
@@ -69,7 +70,16 @@ app.use('/ai', aiRoutes);
 
 // 启动服务器
 const PORT = process.env.PORT || 3000;
-server.listen(PORT, () => {
-  console.log(`Server is running on port ${PORT}`);
-  console.log(`WebSocket server is running on ws://localhost:${PORT}`);
+
+async function startServer() {
+  await initMySQLSchema();
+  server.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+    console.log(`WebSocket server is running on ws://localhost:${PORT}`);
+  });
+}
+
+startServer().catch((error) => {
+  console.error('服务启动失败:', error.message);
+  process.exit(1);
 });
