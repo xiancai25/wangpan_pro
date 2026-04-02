@@ -3,9 +3,14 @@ const { v4: uuidv4 } = require('uuid');
 const fs = require('fs');
 const path = require('path');
 const nodemailer = require('nodemailer');
-const { query } = require('../db/mysql');
 
+const users = new Map();
 const refreshTokens = new Map();
+const emailCodes = new Map();
+
+const storageDir = path.join(__dirname, '..', 'storage');
+const usersFile = path.join(storageDir, 'users.json');
+const emailCodeFile = path.join(storageDir, 'emailCodes.json');
 
 const EMAIL_CODE_EXPIRE_MS = 10 * 60 * 1000;
 const EMAIL_CODE_SEND_COOLDOWN_MS = 60 * 1000;
@@ -14,10 +19,158 @@ const JWT_SECRET = 'your_secret_key_here';
 const JWT_EXPIRES_IN = '1h';
 const REFRESH_TOKEN_EXPIRE_DAYS = 7;
 
+const mockUser = {
+  id: 'user_1',
+  username: 'test@example.com',
+  password: '123456',
+  nickname: '测试用户',
+  avatar: '',
+  email: 'test@example.com',
+  spaceTotal: 5368709120,
+  spaceUsed: 1073741824
+};
+
+function ensureStorageFiles() {
+  if (!fs.existsSync(storageDir)) {
+    fs.mkdirSync(storageDir, { recursive: true });
+  }
+  if (!fs.existsSync(usersFile)) {
+    fs.writeFileSync(usersFile, JSON.stringify([mockUser], null, 2));
+  }
+  if (!fs.existsSync(emailCodeFile)) {
+    fs.writeFileSync(emailCodeFile, JSON.stringify([], null, 2));
+  }
+}
+
+function loadUsers() {
+  ensureStorageFiles();
+  try {
+    const raw = fs.readFileSync(usersFile, 'utf8');
+    const list = JSON.parse(raw);
+    users.clear();
+    list.forEach((item) => {
+      if (item && item.username) {
+        users.set(String(item.username).toLowerCase(), item);
+      }
+    });
+    if (users.size === 0) {
+      users.set(mockUser.username.toLowerCase(), mockUser);
+      saveUsers();
+    }
+  } catch (error) {
+    users.clear();
+    users.set(mockUser.username.toLowerCase(), mockUser);
+    saveUsers();
+  }
+}
+
+function saveUsers() {
+  ensureStorageFiles();
+  const list = Array.from(users.values());
+  fs.writeFileSync(usersFile, JSON.stringify(list, null, 2));
+}
+
+function loadEmailCodes() {
+  ensureStorageFiles();
+  try {
+    const raw = fs.readFileSync(emailCodeFile, 'utf8');
+    const list = JSON.parse(raw);
+    emailCodes.clear();
+    const now = Date.now();
+    let changed = false;
+    list.forEach((item) => {
+      if (!item?.email || !item?.code || !item?.expireAt) return;
+      if (item.expireAt > now) {
+        emailCodes.set(String(item.email).toLowerCase(), item);
+      } else {
+        changed = true;
+      }
+    });
+    if (changed) {
+      saveEmailCodes();
+    }
+  } catch (error) {
+    emailCodes.clear();
+  }
+}
+
+function saveEmailCodes() {
+  ensureStorageFiles();
+  const list = Array.from(emailCodes.values());
+  fs.writeFileSync(emailCodeFile, JSON.stringify(list, null, 2));
+}
+
+function cleanupExpiredEmailCodes() {
+  const now = Date.now();
+  let changed = false;
+  for (const [email, item] of emailCodes.entries()) {
+    if (!item?.expireAt || item.expireAt <= now) {
+      emailCodes.delete(email);
+      changed = true;
+    }
+  }
+  if (changed) {
+    saveEmailCodes();
+  }
+}
+
+function getUserByEmail(email) {
+  return users.get(String(email || '').toLowerCase());
+}
+
+function setUser(user) {
+  users.set(String(user.username).toLowerCase(), user);
+  saveUsers();
+}
+
+function getSmtpTransporter() {
+  const host = process.env.SMTP_HOST;
+  const port = Number(process.env.SMTP_PORT || 465);
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  const secure = String(process.env.SMTP_SECURE || 'true') === 'true';
+
+  if (!host || !port || !user || !pass) {
+    return null;
+  }
+
+  return nodemailer.createTransport({
+    host,
+    port,
+    secure,
+    auth: { user, pass }
+  });
+}
+
+loadUsers();
+loadEmailCodes();
+
 const avatarsDir = path.join(__dirname, '..', 'uploads', 'avatars');
 if (!fs.existsSync(avatarsDir)) {
   fs.mkdirSync(avatarsDir, { recursive: true });
 }
+
+const findAvatarFileByUserId = (userId) => {
+  if (!userId) return null;
+  const prefix = `${userId}.`;
+  const files = fs
+    .readdirSync(avatarsDir)
+    .filter((name) => name.startsWith(prefix))
+    .map((name) => ({
+      fullPath: path.join(avatarsDir, name),
+      mtime: fs.statSync(path.join(avatarsDir, name)).mtimeMs
+    }))
+    .sort((a, b) => b.mtime - a.mtime);
+
+  return files.length > 0 ? files[0].fullPath : null;
+};
+
+const findUserById = (userId) => {
+  for (const user of users.values()) {
+    if (user.id === userId) return user;
+  }
+  return null;
+};
 
 const onePixelPng = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO8G9H8AAAAASUVORK5CYII=',
@@ -41,145 +194,6 @@ const escapeXml = (str = '') =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&apos;');
 
-const toDateTime = (ts) => {
-  const d = new Date(ts);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mi = String(d.getMinutes()).padStart(2, '0');
-  const ss = String(d.getSeconds()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd} ${hh}:${mi}:${ss}`;
-};
-
-function getSmtpTransporter() {
-  const host = process.env.SMTP_HOST;
-  const port = Number(process.env.SMTP_PORT || 465);
-  const user = process.env.SMTP_USER;
-  const pass = process.env.SMTP_PASS;
-  const secure = String(process.env.SMTP_SECURE || 'true') === 'true';
-
-  if (!host || !port || !user || !pass) {
-    return null;
-  }
-
-  return nodemailer.createTransport({
-    host,
-    port,
-    secure,
-    auth: { user, pass }
-  });
-}
-
-function normalizeEmail(email) {
-  return String(email || '').trim().toLowerCase();
-}
-
-function getAuthPayload(req) {
-  const authHeader = req.headers?.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    return null;
-  }
-  const token = authHeader.slice(7);
-  try {
-    return jwt.verify(token, JWT_SECRET);
-  } catch (error) {
-    return null;
-  }
-}
-
-async function getUserByEmail(email) {
-  const rows = await query('SELECT * FROM users WHERE email = ? LIMIT 1', [normalizeEmail(email)]);
-  return rows[0] || null;
-}
-
-async function getUserByUserId(userId) {
-  const rows = await query('SELECT * FROM users WHERE user_id = ? LIMIT 1', [String(userId)]);
-  return rows[0] || null;
-}
-
-function toUserModel(row) {
-  if (!row) return null;
-  return {
-    id: row.user_id,
-    username: row.email,
-    password: row.password,
-    nickname: row.nickname,
-    avatar: row.avatar || '',
-    avatarFile: row.avatar_file || null,
-    email: row.email,
-    spaceTotal: Number(row.space_total || 0),
-    spaceUsed: Number(row.space_used || 0)
-  };
-}
-
-async function updateUserByUserId(userId, patch = {}) {
-  const fields = [];
-  const values = [];
-
-  const map = {
-    password: 'password',
-    nickname: 'nickname',
-    avatar: 'avatar',
-    avatarFile: 'avatar_file',
-    spaceTotal: 'space_total',
-    spaceUsed: 'space_used'
-  };
-
-  Object.keys(map).forEach((key) => {
-    if (patch[key] !== undefined) {
-      fields.push(`${map[key]} = ?`);
-      values.push(patch[key]);
-    }
-  });
-
-  if (fields.length === 0) {
-    return;
-  }
-
-  values.push(String(userId));
-  await query(`UPDATE users SET ${fields.join(', ')} WHERE user_id = ?`, values);
-}
-
-async function cleanupExpiredEmailCodes() {
-  await query('DELETE FROM email_codes WHERE expire_at <= NOW()');
-}
-
-async function getEmailCodeRecord(email, type) {
-  const rows = await query('SELECT * FROM email_codes WHERE email = ? AND code_type = ? LIMIT 1', [normalizeEmail(email), Number(type)]);
-  return rows[0] || null;
-}
-
-function generateToken(user) {
-  return jwt.sign({ userId: user.id, username: user.username }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
-}
-
-function generateRefreshToken(user) {
-  const refreshToken = uuidv4();
-  refreshTokens.set(refreshToken, {
-    userId: user.id,
-    username: user.username,
-    expiresAt: Date.now() + REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60 * 1000
-  });
-  return refreshToken;
-}
-
-function findAvatarFileByUserId(userId) {
-  if (!userId) return null;
-  const prefix = `${userId}.`;
-  const files = fs
-    .readdirSync(avatarsDir)
-    .filter((name) => name.startsWith(prefix))
-    .map((name) => ({
-      fullPath: path.join(avatarsDir, name),
-      mtime: fs.statSync(path.join(avatarsDir, name)).mtimeMs
-    }))
-    .sort((a, b) => b.mtime - a.mtime);
-
-  return files.length > 0 ? files[0].fullPath : null;
-}
-
-// 获取验证码图片（SVG）
 exports.checkCode = (req, res) => {
   const code = randomCode(4);
   const width = 120;
@@ -213,12 +227,25 @@ exports.checkCode = (req, res) => {
   return res.status(200).send(svg);
 };
 
-// 发送邮箱验证码
+const generateToken = (user) => {
+  return jwt.sign({ userId: user.id, username: user.username }, JWT_SECRET, { expiresIn: JWT_EXPIRES_IN });
+};
+
+const generateRefreshToken = (user) => {
+  const refreshToken = uuidv4();
+  refreshTokens.set(refreshToken, {
+    userId: user.id,
+    username: user.username,
+    expiresAt: Date.now() + REFRESH_TOKEN_EXPIRE_DAYS * 24 * 60 * 60 * 1000
+  });
+  return refreshToken;
+};
+
 exports.sendEmailCode = async (req, res) => {
   try {
-    await cleanupExpiredEmailCodes();
-    const email = normalizeEmail(req.body?.email);
-    const type = Number(req.body?.type ?? 0); // 0: 注册 1: 找回密码
+    cleanupExpiredEmailCodes();
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const type = Number(req.body?.type ?? 0);
 
     if (!email) {
       return res.json({ code: 5000, msg: '邮箱不能为空' });
@@ -228,7 +255,7 @@ exports.sendEmailCode = async (req, res) => {
       return res.json({ code: 5000, msg: '邮箱格式不正确' });
     }
 
-    const existedUser = await getUserByEmail(email);
+    const existedUser = getUserByEmail(email);
     if (type === 0 && existedUser) {
       return res.json({ code: 5000, msg: '该邮箱已注册' });
     }
@@ -236,13 +263,10 @@ exports.sendEmailCode = async (req, res) => {
       return res.json({ code: 5000, msg: '该邮箱未注册' });
     }
 
-    const current = await getEmailCodeRecord(email, type);
     const now = Date.now();
-    if (current && current.last_sent_at) {
-      const lastSentAt = new Date(current.last_sent_at).getTime();
-      if (now - lastSentAt < EMAIL_CODE_SEND_COOLDOWN_MS) {
-        return res.json({ code: 5000, msg: '发送过于频繁，请稍后再试' });
-      }
+    const current = emailCodes.get(email);
+    if (current && current.lastSentAt && now - current.lastSentAt < EMAIL_CODE_SEND_COOLDOWN_MS) {
+      return res.json({ code: 5000, msg: '发送过于频繁，请稍后再试' });
     }
 
     const transporter = getSmtpTransporter();
@@ -266,12 +290,14 @@ exports.sendEmailCode = async (req, res) => {
       </div>`
     });
 
-    await query(
-      `INSERT INTO email_codes (email, code_type, code, expire_at, last_sent_at)
-       VALUES (?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE code = VALUES(code), expire_at = VALUES(expire_at), last_sent_at = VALUES(last_sent_at)`,
-      [email, type, code, toDateTime(expireAt), toDateTime(now)]
-    );
+    emailCodes.set(email, {
+      email,
+      code,
+      type,
+      expireAt,
+      lastSentAt: now
+    });
+    saveEmailCodes();
 
     return res.json({
       code: 2000,
@@ -286,303 +312,245 @@ exports.sendEmailCode = async (req, res) => {
   }
 };
 
-// 注册
-exports.register = async (req, res) => {
-  try {
-    await cleanupExpiredEmailCodes();
+exports.register = (req, res) => {
+  cleanupExpiredEmailCodes();
 
-    const email = normalizeEmail(req.body?.email || req.body?.username);
-    const password = String(req.body?.password || '').trim();
-    const nickname = String(req.body?.nickname || email.split('@')[0] || '').trim();
-    const emailCode = String(req.body?.emailCode || req.body?.code || '').trim();
+  const email = String(req.body?.email || req.body?.username || '').trim().toLowerCase();
+  const password = String(req.body?.password || '').trim();
+  const nickname = String(req.body?.nickname || email.split('@')[0] || '').trim();
+  const emailCode = String(req.body?.emailCode || req.body?.code || '').trim();
 
-    if (!email || !password || !emailCode) {
-      return res.json({ code: 5000, msg: '邮箱、密码、邮箱验证码不能为空' });
-    }
-
-    const existingUser = await getUserByEmail(email);
-    if (existingUser) {
-      return res.json({ code: 5000, msg: '用户已存在' });
-    }
-
-    const codeInfo = await getEmailCodeRecord(email, 0);
-    if (!codeInfo || new Date(codeInfo.expire_at).getTime() <= Date.now()) {
-      return res.json({ code: 5000, msg: '邮箱验证码已过期，请重新获取' });
-    }
-    if (codeInfo.code !== emailCode) {
-      return res.json({ code: 5000, msg: '邮箱验证码错误' });
-    }
-
-    const userId = `user_${Date.now()}_${Math.floor(Math.random() * 1000)}`;
-    await query(
-      `INSERT INTO users (user_id, email, password, nickname, avatar, space_total, space_used)
-       VALUES (?, ?, ?, ?, '', ?, ?)`,
-      [userId, email, password, nickname, 5368709120, 0]
-    );
-
-    await query('DELETE FROM email_codes WHERE email = ? AND code_type = 0', [email]);
-
-    return res.json({
-      code: 2000,
-      data: {
-        userId,
-        username: email,
-        nickname,
-        avatar: ''
-      },
-      msg: '注册成功'
-    });
-  } catch (error) {
-    return res.json({ code: 5000, msg: `注册失败: ${error.message}` });
+  if (!email || !password || !emailCode) {
+    return res.json({ code: 5000, msg: '邮箱、密码、邮箱验证码不能为空' });
   }
+
+  if (getUserByEmail(email)) {
+    return res.json({ code: 5000, msg: '用户已存在' });
+  }
+
+  const codeInfo = emailCodes.get(email);
+  if (!codeInfo || codeInfo.expireAt <= Date.now()) {
+    return res.json({ code: 5000, msg: '邮箱验证码已过期，请重新获取' });
+  }
+
+  if (codeInfo.code !== emailCode) {
+    return res.json({ code: 5000, msg: '邮箱验证码错误' });
+  }
+
+  const newUser = {
+    id: `user_${Date.now()}`,
+    username: email,
+    password,
+    nickname,
+    avatar: '',
+    email,
+    spaceTotal: 5368709120,
+    spaceUsed: 0
+  };
+
+  setUser(newUser);
+  emailCodes.delete(email);
+  saveEmailCodes();
+
+  res.json({
+    code: 2000,
+    data: {
+      userId: newUser.id,
+      username: newUser.username,
+      nickname: newUser.nickname,
+      avatar: newUser.avatar
+    },
+    msg: '注册成功'
+  });
 };
 
-// 登录
-exports.login = async (req, res) => {
-  try {
-    const username = normalizeEmail(req.body?.username || req.body?.email);
-    const password = String(req.body?.password || '');
-    const row = await getUserByEmail(username);
-    const user = toUserModel(row);
+exports.login = (req, res) => {
+  const { username, password } = req.body;
+  const user = getUserByEmail(username);
 
-    if (!user || user.password !== password) {
-      return res.json({ code: 5000, msg: '用户名或密码错误' });
-    }
-
-    const token = generateToken(user);
-    const refreshToken = generateRefreshToken(user);
-
-    return res.json({
-      code: 2000,
-      data: {
-        userId: user.id,
-        username: user.username,
-        nickname: user.nickname,
-        avatar: user.avatar,
-        token,
-        refreshToken
-      },
-      msg: '登录成功'
-    });
-  } catch (error) {
-    return res.json({ code: 5000, msg: `登录失败: ${error.message}` });
+  if (!user || user.password !== password) {
+    return res.json({ code: 5000, msg: '用户名或密码错误' });
   }
+
+  const token = generateToken(user);
+  const refreshToken = generateRefreshToken(user);
+
+  res.json({
+    code: 2000,
+    data: {
+      userId: user.id,
+      username: user.username,
+      nickname: user.nickname,
+      avatar: user.avatar,
+      token,
+      refreshToken
+    },
+    msg: '登录成功'
+  });
 };
 
-// 获取用户网盘空间
-exports.getUseSpace = async (req, res) => {
-  try {
-    const auth = getAuthPayload(req);
-    const userId = auth?.userId || 'user_1';
-    const row = await getUserByUserId(userId);
-    const user = toUserModel(row);
-
-    if (!user) {
-      return res.json({ code: 5000, msg: '用户不存在' });
-    }
-
-    return res.json({
-      code: 2000,
-      data: {
-        spaceTotal: user.spaceTotal,
-        spaceUsed: user.spaceUsed
-      },
-      msg: '获取成功'
-    });
-  } catch (error) {
-    return res.json({ code: 5000, msg: `获取空间失败: ${error.message}` });
-  }
+exports.getUseSpace = (req, res) => {
+  res.json({
+    code: 2000,
+    data: {
+      spaceTotal: mockUser.spaceTotal,
+      spaceUsed: mockUser.spaceUsed
+    },
+    msg: '获取成功'
+  });
 };
 
-// 找回密码
-exports.resetPwd = async (req, res) => {
-  try {
-    await cleanupExpiredEmailCodes();
-    const email = normalizeEmail(req.body?.email);
-    const code = String(req.body?.emailCode || req.body?.code || '').trim();
-    const newPassword = String(req.body?.newPassword || req.body?.password || '').trim();
+exports.resetPwd = (req, res) => {
+  cleanupExpiredEmailCodes();
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  const code = String(req.body?.emailCode || req.body?.code || '').trim();
+  const newPassword = String(req.body?.newPassword || req.body?.password || '').trim();
 
-    const row = await getUserByEmail(email);
-    const user = toUserModel(row);
-    if (!user) {
-      return res.json({ code: 5000, msg: '用户不存在' });
-    }
-
-    const codeInfo = await getEmailCodeRecord(email, 1);
-    if (!codeInfo || new Date(codeInfo.expire_at).getTime() <= Date.now()) {
-      return res.json({ code: 5000, msg: '邮箱验证码已过期，请重新获取' });
-    }
-    if (codeInfo.code !== code) {
-      return res.json({ code: 5000, msg: '邮箱验证码错误' });
-    }
-
-    await updateUserByUserId(user.id, { password: newPassword });
-    await query('DELETE FROM email_codes WHERE email = ? AND code_type = 1', [email]);
-
-    return res.json({ code: 2000, msg: '密码重置成功' });
-  } catch (error) {
-    return res.json({ code: 5000, msg: `密码重置失败: ${error.message}` });
+  const user = getUserByEmail(email);
+  if (!user) {
+    return res.json({ code: 5000, msg: '用户不存在' });
   }
+
+  const codeInfo = emailCodes.get(email);
+  if (!codeInfo || codeInfo.expireAt <= Date.now()) {
+    return res.json({ code: 5000, msg: '邮箱验证码已过期，请重新获取' });
+  }
+
+  if (codeInfo.code !== code) {
+    return res.json({ code: 5000, msg: '邮箱验证码错误' });
+  }
+
+  user.password = newPassword;
+  setUser(user);
+  emailCodes.delete(email);
+  saveEmailCodes();
+
+  res.json({ code: 2000, msg: '密码重置成功' });
 };
 
-// 修改头像
-exports.updateUserAvatar = async (req, res) => {
-  try {
-    const auth = getAuthPayload(req);
-    const bodyUserId = String(req.body?.userId || '');
-    const userId = bodyUserId || auth?.userId;
+exports.updateUserAvatar = (req, res) => {
+  const { userId } = req.body;
+  const user = findUserById(userId);
 
-    if (!userId) {
-      return res.json({ code: 5000, msg: '用户不存在' });
-    }
-
-    const row = await getUserByUserId(userId);
-    const user = toUserModel(row);
-    if (!user) {
-      return res.json({ code: 5000, msg: '用户不存在' });
-    }
-
-    if (!req.file) {
-      return res.json({ code: 5000, msg: '请上传头像文件' });
-    }
-
-    const ext = path.extname(req.file.originalname || '').toLowerCase() || '.png';
-    const oldFiles = fs.readdirSync(avatarsDir).filter((name) => name.startsWith(`${user.id}.`));
-    oldFiles.forEach((name) => {
-      const fullPath = path.join(avatarsDir, name);
-      try {
-        fs.unlinkSync(fullPath);
-      } catch (error) {
-        // ignore
-      }
-    });
-
-    const avatarPath = path.join(avatarsDir, `${user.id}${ext}`);
-    fs.writeFileSync(avatarPath, req.file.buffer);
-
-    await updateUserByUserId(user.id, {
-      avatar: '',
-      avatarFile: avatarPath
-    });
-
-    return res.json({
-      code: 2000,
-      data: {
-        avatar: ''
-      },
-      msg: '头像修改成功'
-    });
-  } catch (error) {
-    return res.json({ code: 5000, msg: `头像修改失败: ${error.message}` });
+  if (!user) {
+    return res.json({ code: 5000, msg: '用户不存在' });
   }
+  if (!req.file) {
+    return res.json({ code: 5000, msg: '请上传头像文件' });
+  }
+
+  const ext = path.extname(req.file.originalname || '').toLowerCase() || '.png';
+  const oldFiles = fs.readdirSync(avatarsDir).filter((name) => name.startsWith(`${user.id}.`));
+  oldFiles.forEach((name) => {
+    const fullPath = path.join(avatarsDir, name);
+    try {
+      fs.unlinkSync(fullPath);
+    } catch (error) {
+      // ignore
+    }
+  });
+
+  const avatarPath = path.join(avatarsDir, `${user.id}${ext}`);
+  fs.writeFileSync(avatarPath, req.file.buffer);
+
+  user.avatar = '';
+  user.avatarFile = avatarPath;
+  setUser(user);
+
+  res.json({
+    code: 2000,
+    data: {
+      avatar: user.avatar
+    },
+    msg: '头像修改成功'
+  });
 };
 
-// 获取头像
-exports.getAvatar = async (req, res) => {
-  try {
-    const userId = String(req.params?.userId || '');
-    const row = await getUserByUserId(userId);
-    const user = toUserModel(row);
-    const avatarPathFromStore = user?.avatarFile && fs.existsSync(user.avatarFile) ? user.avatarFile : null;
-    const avatarPath = avatarPathFromStore || findAvatarFileByUserId(userId);
+exports.getAvatar = (req, res) => {
+  const { userId } = req.params;
+  const user = findUserById(userId);
+  const avatarPathFromStore = user && user.avatarFile && fs.existsSync(user.avatarFile) ? user.avatarFile : null;
+  const avatarPath = avatarPathFromStore || findAvatarFileByUserId(userId);
 
-    if (!avatarPath) {
-      res.setHeader('Content-Type', 'image/png');
-      return res.status(200).send(onePixelPng);
-    }
-
-    if (user && user.avatarFile !== avatarPath) {
-      await updateUserByUserId(user.id, { avatarFile: avatarPath });
-    }
-
-    const ext = path.extname(avatarPath).toLowerCase();
-    const mimeMap = {
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.png': 'image/png',
-      '.gif': 'image/gif',
-      '.bmp': 'image/bmp',
-      '.webp': 'image/webp'
-    };
-    res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
-    fs.createReadStream(avatarPath).pipe(res);
-  } catch (error) {
+  if (!avatarPath) {
     res.setHeader('Content-Type', 'image/png');
     return res.status(200).send(onePixelPng);
   }
-};
 
-// 修改密码
-exports.updatePassword = async (req, res) => {
-  try {
-    const auth = getAuthPayload(req);
-    const userId = auth?.userId || String(req.body?.userId || '');
-    const oldPassword = String(req.body?.oldPassword || '');
-    const newPassword = String(req.body?.newPassword || '');
-
-    if (!userId) {
-      return res.json({ code: 5000, msg: '用户不存在' });
-    }
-
-    const row = await getUserByUserId(userId);
-    const user = toUserModel(row);
-    if (!user) {
-      return res.json({ code: 5000, msg: '用户不存在' });
-    }
-
-    if (user.password !== oldPassword) {
-      return res.json({ code: 5000, msg: '旧密码错误' });
-    }
-
-    await updateUserByUserId(user.id, { password: newPassword });
-    return res.json({ code: 2000, msg: '密码修改成功' });
-  } catch (error) {
-    return res.json({ code: 5000, msg: `修改密码失败: ${error.message}` });
+  if (user && user.avatarFile !== avatarPath) {
+    user.avatarFile = avatarPath;
+    setUser(user);
   }
+
+  const ext = path.extname(avatarPath).toLowerCase();
+  const mimeMap = {
+    '.jpg': 'image/jpeg',
+    '.jpeg': 'image/jpeg',
+    '.png': 'image/png',
+    '.gif': 'image/gif',
+    '.bmp': 'image/bmp',
+    '.webp': 'image/webp'
+  };
+  res.setHeader('Content-Type', mimeMap[ext] || 'application/octet-stream');
+  fs.createReadStream(avatarPath).pipe(res);
 };
 
-// 登出
+exports.updatePassword = (req, res) => {
+  const { oldPassword, newPassword } = req.body;
+  if (mockUser.password !== oldPassword) {
+    return res.json({ code: 5000, msg: '旧密码错误' });
+  }
+
+  mockUser.password = newPassword;
+  setUser(mockUser);
+
+  res.json({ code: 2000, msg: '密码修改成功' });
+};
+
 exports.logout = (req, res) => {
-  const refreshToken = req.body?.refreshToken;
+  const { refreshToken } = req.body;
   if (refreshToken) {
     refreshTokens.delete(refreshToken);
   }
+
   res.json({ code: 2000, msg: '登出成功' });
 };
 
-// 刷新Token
-exports.refreshToken = async (req, res) => {
-  try {
-    const refreshToken = req.body?.refreshToken;
-    if (!refreshToken || !refreshTokens.has(refreshToken)) {
-      return res.json({ code: 5000, msg: '无效的refreshToken' });
-    }
+exports.refreshToken = (req, res) => {
+  const { refreshToken } = req.body;
 
-    const tokenData = refreshTokens.get(refreshToken);
-    if (Date.now() > tokenData.expiresAt) {
-      refreshTokens.delete(refreshToken);
-      return res.json({ code: 5000, msg: 'refreshToken已过期' });
-    }
-
-    const row = await getUserByUserId(tokenData.userId);
-    const user = toUserModel(row);
-    if (!user) {
-      return res.json({ code: 5000, msg: '用户不存在' });
-    }
-
-    const newToken = generateToken(user);
-    const newRefreshToken = generateRefreshToken(user);
-    refreshTokens.delete(refreshToken);
-
-    return res.json({
-      code: 2000,
-      data: {
-        token: newToken,
-        refreshToken: newRefreshToken
-      },
-      msg: 'Token刷新成功'
-    });
-  } catch (error) {
-    return res.json({ code: 5000, msg: `Token刷新失败: ${error.message}` });
+  if (!refreshToken || !refreshTokens.has(refreshToken)) {
+    return res.json({ code: 5000, msg: '无效的refreshToken' });
   }
+
+  const tokenData = refreshTokens.get(refreshToken);
+  if (Date.now() > tokenData.expiresAt) {
+    refreshTokens.delete(refreshToken);
+    return res.json({ code: 5000, msg: 'refreshToken已过期' });
+  }
+
+  let user = null;
+  for (let [, value] of users.entries()) {
+    if (value.id === tokenData.userId) {
+      user = value;
+      break;
+    }
+  }
+
+  if (!user) {
+    return res.json({ code: 5000, msg: '用户不存在' });
+  }
+
+  const newToken = generateToken(user);
+  const newRefreshToken = generateRefreshToken(user);
+  refreshTokens.delete(refreshToken);
+
+  res.json({
+    code: 2000,
+    data: {
+      token: newToken,
+      refreshToken: newRefreshToken
+    },
+    msg: 'Token刷新成功'
+  });
 };

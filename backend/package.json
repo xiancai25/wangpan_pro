@@ -5,8 +5,7 @@
   "main": "app.js",
   "scripts": {
     "start": "node app.js",
-    "dev": "nodemon app.js",
-    "migrate:mysql": "node scripts/migrate-json-to-mysql.js"
+    "dev": "nodemon app.js"
   },
   "keywords": [
     "baidu",
@@ -21,7 +20,6 @@
     "express": "^4.18.2",
     "jsonwebtoken": "^9.0.2",
     "mammoth": "^1.8.0",
-    "mysql2": "^3.11.5",
     "multer": "^1.4.5-lts.1",
     "nodemailer": "^6.10.1",
     "openai": "^4.86.2",
